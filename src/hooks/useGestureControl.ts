@@ -7,6 +7,7 @@ import { HandTracker, drawHands, type CropSetting } from '../vision/handTracker'
 import { caretAt, selectBetween, snapToWord } from '../lib/textSelection';
 import { edgeSpeed } from '../lib/viewTransform';
 import { VCURSOR_EVENT } from '../components/ui/SparkleTrail';
+import { VGRAB_EVENT, type VGrabDetail } from '../components/ui/HolidayDecor';
 
 export interface GestureActions {
   next(): void;
@@ -57,6 +58,7 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
     let hover: Element | null = null;
     let zoom0 = 1; let anchor: Point = { x: 0.5, y: 0.5 };
     let selAnchor: ReturnType<typeof caretAt> = null;
+    let tinsel = false;                               // cú kéo hiện tại đang nắm dây trang trí
     const offs = [
       engine.on('cursor', p => {
         const s = toPx(p);
@@ -87,14 +89,27 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
       // Kéo chữ V trên chữ = chọn văn bản (bám theo từ), nhả ra = highlight.
       engine.on('dragStart', p => {
         const s = toPx(p);
+        // Khép chữ V sát dây trang trí: dây "nhận" cú kéo (preventDefault) thì không chọn chữ.
+        tinsel = !window.dispatchEvent(new CustomEvent<VGrabDetail>(VGRAB_EVENT, { cancelable: true, detail: { phase: 'start', ...s } }));
+        if (tinsel) { selAnchor = null; return; }
         const c = caretAt(s.x, s.y);
         selAnchor = c ? snapToWord(c, -1) : null;
         if (!selAnchor) actions.current.notify('Kéo bắt đầu trên chữ để highlight');
       }),
-      engine.on('dragMove', p => { if (selAnchor) { const s = toPx(p); selectBetween(selAnchor, s.x, s.y); } }),
-      engine.on('dragEnd', () => { if (selAnchor) actions.current.commitSelection(); selAnchor = null; }),
+      engine.on('dragMove', p => {
+        const s = toPx(p);
+        if (tinsel) { window.dispatchEvent(new CustomEvent<VGrabDetail>(VGRAB_EVENT, { detail: { phase: 'move', ...s } })); return; }
+        if (selAnchor) selectBetween(selAnchor, s.x, s.y);
+      }),
+      engine.on('dragEnd', () => {
+        if (tinsel) { window.dispatchEvent(new CustomEvent<VGrabDetail>(VGRAB_EVENT, { detail: { phase: 'end', x: 0, y: 0 } })); tinsel = false; return; }
+        if (selAnchor) actions.current.commitSelection(); selAnchor = null;
+      }),
     ];
-    return () => { offs.forEach(off => off()); hover?.classList.remove('vhover'); };
+    return () => {
+      offs.forEach(off => off()); hover?.classList.remove('vhover');
+      if (tinsel) window.dispatchEvent(new CustomEvent<VGrabDetail>(VGRAB_EVENT, { detail: { phase: 'end', x: 0, y: 0 } }));
+    };
   }, [engine, actions, cursor]);
 
   // Bật / tắt camera
