@@ -6,7 +6,7 @@ import type { FrameState, Mode, Point } from '../gesture/types';
 import { HandTracker, drawHands, type CropSetting } from '../vision/handTracker';
 import { caretAt, selectBetween, snapToWord } from '../lib/textSelection';
 import { edgeSpeed } from '../lib/viewTransform';
-import { VCURSOR_EVENT } from '../components/ui/SparkleTrail';
+import { VCURSOR_EVENT, VCLICK_EVENT } from '../components/ui/SparkleTrail';
 import { swipeLog } from '../gesture/swipeLog';
 import type { SwipeView } from '../gesture/engine';
 import type { CropRect } from '../vision/handTracker';
@@ -79,7 +79,7 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
         r.style.left = `${s.x}px`; r.style.top = `${s.y}px`;
         document.body.append(r); setTimeout(() => r.remove(), 450);
         const el = document.elementFromPoint(s.x, s.y)?.closest(CLICKABLE) as HTMLElement | null;
-        if (!el) return;
+        if (!el) { window.dispatchEvent(new CustomEvent(VCLICK_EVENT, { detail: s })); return; }
         if (el instanceof HTMLInputElement && el.type !== 'checkbox' && el.type !== 'range') el.focus();
         else el.click();
       }),

@@ -61,7 +61,7 @@ export default function CameraPanel({ cvOn, status, settings, panel, videoRef, o
     if (next !== corner) onSettings({ cameraCorner: next });
   };
   // Bảng cài đặt / hướng dẫn mở ở bên phải; nếu khung camera đang ở trên phải thì đưa bảng sang trái.
-  const sidePanel = corner === 'tr' ? 'left-3' : 'right-3';
+  const sidePanel = showCam && corner.endsWith('r') ? 'left-3' : 'right-3';   // bảng mở phía không có camera, để vẫn xem được vệt tay
   // Thanh trạng thái nằm ở góc dưới không có camera.
   const statusPos = corner === 'bl' ? 'right-3' : 'left-3';
   return (

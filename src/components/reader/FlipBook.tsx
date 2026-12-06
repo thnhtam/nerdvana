@@ -18,7 +18,7 @@ interface Props {
   hasText: boolean; highlights: Highlight[]; anim: FlipAnim | null; onAnimDone(): void;
 }
 
-const FLIP_MS = 650;
+const FLIP_MS = 520;   // đủ thấy tờ giấy lật mà không bắt chờ khi lật liên tục
 
 export default function FlipBook({ source, slots, widths, h, res, hasText, highlights, anim, onAnimDone }: Props) {
   const leafRef = useRef<HTMLDivElement>(null);

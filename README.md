@@ -10,7 +10,7 @@ Nhận diện tay chạy hoàn toàn trong trình duyệt, không cần cài đ�
 [**▶ Dùng thử ngay**](https://thnhtam.github.io/nerdvana/) · [Tính năng](#tính-năng) · [Cử chỉ](#cử-chỉ-tay) · [Quyền riêng tư](#quyền-riêng-tư-và-bảo-mật)
 
 [![Deploy](https://github.com/thnhtam/nerdvana/actions/workflows/deploy.yml/badge.svg)](https://github.com/thnhtam/nerdvana/actions/workflows/deploy.yml)
-![Version](https://img.shields.io/badge/version-0.4-e8a33d)
+![Version](https://img.shields.io/badge/version-0.7-e8a33d)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ![Nerdvana – phòng đọc hai trang](docs/images/reader.png)
@@ -31,19 +31,23 @@ Chuột và bàn phím vẫn luôn dùng được song song.
 | | |
 |---|---|
 | 📚 **Giá sách** | Nạp nhiều PDF / EPUB cùng lúc, ảnh bìa tự động, tìm theo tên, sắp xếp, theo dõi tiến độ đọc |
-| 📖 **Phòng đọc** | Chế độ hai trang (bìa nằm bên phải như sách thật) hoặc một trang, lật từng tờ với hiệu ứng 3D |
+| 📖 **Phòng đọc** | Chế độ hai trang (bìa nằm bên phải như sách thật) hoặc một trang, lật từng tờ với hiệu ứng 3D. Lật bằng: bấm lề trang (vùng rộng ~15% mỗi bên, có gợi ý khi rê chuột), phím, vuốt ngang trên touchpad hoặc màn hình cảm ứng, cử chỉ tay. Bấm lật liên tục không bị nuốt lần bấm |
 | 🔍 **Zoom & di chuyển** | Phóng 100–400% quanh vị trí con trỏ, kéo để di chuyển, tự cuộn khi đưa con trỏ ra mép |
 | 🖍️ **Highlight** | Quét chọn chữ (tự bám theo từ), 4 màu, bấm để xóa |
 | 🔖 **Bookmark & tự lưu** | Nhớ trang đang đọc, mức zoom, highlight cho từng cuốn |
-| ✋ **Cử chỉ tay** | Con trỏ, click, vuốt lật trang, zoom, chọn chữ, mở / gập sách bằng hai tay |
+| ✋ **Cử chỉ tay** | Con trỏ, click, vuốt lật trang, zoom, chọn chữ, mở / gập sách bằng hai tay. Khi tay trong khung, chỉ còn một con trỏ (con trỏ chuột tạm ẩn) |
+| 🧪 **Chế độ thử cử chỉ** | Hiện vệt đường đi của tay, ✓/✗ kèm lý do cho từng lần vuốt và mở / gập sách, thanh độ nhạy, nút tải tệp ghi lại để phân tích |
 | 🎥 **Đọc từ xa** | Camera 720p kèm zoom số 1–4× và chọn vùng nhận diện, để ngồi xa màn hình vẫn điều khiển được |
-| ✨ **Cá nhân hóa** | Con trỏ emoji, vệt sáng lấp lánh, khung camera đặt ở góc tùy chọn |
-| 🎄 **Giáng sinh** | Khung dây lá thông có quả châu, nơ, đèn; kéo được bằng chuột hoặc cử chỉ tay (co giãn, đung đưa theo vật lý lò xo); bông tuyết rơi phía sau trang sách |
+| ✨ **Cá nhân hóa** | Con trỏ emoji, vệt sáng lấp lánh, khung camera kéo thả sang góc bất kỳ |
+| 🎄 **Giáng sinh** | Khung dây lá thông có quả châu, nơ, quả thông, đèn nhấp nháy, móc treo ngẫu nhiên; kéo được bằng chuột hoặc khép chữ V (co giãn, đung đưa theo vật lý lò xo rồi tự về chỗ); bông tuyết 6 cánh rơi phía sau trang sách. Tắt được trong menu ✨ |
 
 <table>
 <tr>
 <td width="50%"><img src="docs/images/shelf.png" alt="Giá sách"><p align="center"><sub>Giá sách</sub></p></td>
 <td width="50%"><img src="docs/images/flip.png" alt="Lật trang 3D"><p align="center"><sub>Lật trang có hiệu ứng 3D</sub></p></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/images/trainer.png" alt="Chế độ thử cử chỉ"><p align="center"><sub>⚙ Cài đặt → Chế độ thử: độ nhạy vuốt, thống kê, lý do từng lần vuốt, tải tệp ghi lại.</sub></p></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/images/gestures.png" alt="Điều khiển bằng cử chỉ tay"><p align="center"><sub>Bật cử chỉ: con trỏ tay (vòng tròn) và khung camera với các điểm mốc bàn tay. Ảnh camera được làm mờ trong ảnh minh họa.</sub></p></td>
@@ -64,11 +68,15 @@ Chuột và bàn phím vẫn luôn dùng được song song.
 | Cử chỉ | Tác dụng |
 |---|---|
 | ☝️ Chỉ ngón trỏ | Di chuyển con trỏ |
-| ✌️ Dang chữ V rồi khép nhanh | Click: bấm nút, hoặc bấm mép trang để lật |
+| ✌️ Dang chữ V rồi khép nhanh | Click: bấm nút, hoặc bấm lề trang để lật |
 | ✌️ Khép chữ V, giữ rồi kéo trên chữ | Chọn chữ; mở hai ngón ra để tô highlight |
+| ✌️ Khép chữ V sát dây trang trí rồi kéo | Kéo giãn dây lá thông (vòng sáng hiện chỗ nắm được) |
 | 🤏 Chữ L (ngón cái + ngón trỏ), giữ 0,3 giây | Xòe ra để phóng to, chụm lại để thu nhỏ |
-| 🖐️ Bàn tay mở, vuốt ngang | Sang trái: trang sau · sang phải: trang trước |
-| 🙌 Hai bàn tay mở, tách ra / chụm lại | Mở sách từ bìa / gập sách về bìa |
+| 🖐️ Bàn tay mở, vuốt ngang khoảng một gang tay | Sang trái: trang sau · sang phải: trang trước. Đưa tay về thoải mái, không bị lật ngược |
+| 🙌 Hai bàn tay mở, tách ra | Mở sách khi đang ở bìa |
+| 🙌 Hai bàn tay đưa sát nhau (chạm / chồng lên nhau cũng được), giữ ~0,2 giây | Gập sách về bìa |
+
+> Vuốt hay trượt? Mở ⚙ **Cài đặt** → **Chế độ thử** để xem lý do từng lần, chỉnh **Độ nhạy**, hoặc tải tệp ghi lại gửi cho người phát triển.
 
 <details>
 <summary><b>Phím tắt</b></summary>
@@ -76,7 +84,9 @@ Chuột và bàn phím vẫn luôn dùng được song song.
 | Phím | Tác dụng |
 |---|---|
 | `←` `→` | Lật trang (khi đang zoom: di chuyển trang, kể cả `↑` `↓`) |
+| `Space` · `Shift` + `Space` | Trang sau · trang trước |
 | `PageUp` `PageDown` | Lật trang |
+| Touchpad vuốt ngang hai ngón | Lật trang |
 | `Ctrl` + lăn chuột · `+` `−` | Phóng to / thu nhỏ |
 | `0` | Về 100% |
 | `Space` + kéo · nút chuột giữa | Di chuyển trang khi đang zoom |
@@ -103,7 +113,10 @@ Webcam ─▶ MediaPipe Hand Landmarker (WASM, trong trình duyệt)
 - **Con trỏ** lấy theo gốc ngón trỏ (ổn định hơn đầu ngón), lật gương, dùng 75% giữa khung hình để không phải với tay ra mép.
 - **Bộ lọc One Euro** giữ con trỏ đứng yên khi tay run nhẹ nhưng vẫn bám kịp khi di nhanh.
 - **Mọi ngưỡng tính theo cỡ bàn tay**, nên ngồi gần hay xa camera đều nhận diện như nhau.
+- **Vuốt** được nhận theo từng "cú vuốt": bắt đầu khi tay đi nhanh, lật ngay khi đủ quãng (~1,3 cỡ tay) và tốc độ. Chịu được ảnh nhòe làm mất dấu tay vài khung hình, tay vuốt ra khỏi khung hình, bàn tay nghiêng / quay mu (nhận bàn tay mở theo độ dài các ngón). Vuốt ra phía ngoài người được nới ngưỡng vì tầm với ngắn hơn. Động tác đưa tay về sau khi vuốt bị bỏ qua.
+- **Hai tay** che nhau khi chụm lại (camera chỉ còn thấy một tay) vẫn được tính là đang chụm.
 - **Highlight** lưu theo tỉ lệ trang, nên đúng vị trí ở mọi mức zoom.
+- **Trang trí** vẽ sẵn thành ảnh nhỏ; dây đứng yên thì không vẽ lại, đèn và tuyết chạy ở tần số thấp để nhường máy cho nhận diện tay.
 
 ## Công nghệ
 
@@ -164,8 +177,10 @@ tests/            Vitest
 - [x] Zoom quanh con trỏ, highlight, bookmark, tự lưu
 - [x] Bộ cử chỉ: con trỏ, click, vuốt, zoom, chọn chữ, mở / gập sách bằng hai tay
 - [x] Nhận diện từ xa (zoom số + chọn vùng), hỗ trợ EPUB
+- [x] Vuốt nhận theo cú vuốt, gập sách chịu hai tay che nhau, chế độ thử cử chỉ có xuất log
+- [x] Trang trí Giáng sinh tương tác, bảo mật CSP
+- [ ] Chỉnh ngưỡng cử chỉ theo dữ liệu vuốt thật của người dùng
 - [ ] Màn hình hiệu chỉnh lần đầu
-- [ ] Chọn tay thuận
 - [ ] Bộ kiểm thử thủ công đầy đủ cho cử chỉ
 
 ## Giấy phép

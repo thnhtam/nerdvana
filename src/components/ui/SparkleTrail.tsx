@@ -6,6 +6,7 @@ import { usePrefs } from '../../lib/prefs';
 interface Spark { x: number; y: number; vx: number; vy: number; life: number; max: number; size: number; hue: number; spin: number }
 
 export const VCURSOR_EVENT = 'nerdvana:vcursor';   // con trỏ ảo phát sự kiện này kèm toạ độ màn hình
+export const VCLICK_EVENT = 'nerdvana:vclick';     // cử chỉ click không trúng nút nào: gửi toạ độ cho phòng đọc (bấm mép trang)
 
 export default function SparkleTrail() {
   const { prefs } = usePrefs();

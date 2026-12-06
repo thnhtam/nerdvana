@@ -71,3 +71,7 @@ html[data-pointer='hand'], html[data-pointer='hand'] *, html[data-pointer='hand'
 /* Dây kim tuyến: đổi con trỏ khi rê gần dây / đang kéo dây (ưu tiên hơn con trỏ emoji) */
 html[data-tinsel='hover'], html[data-tinsel='hover'] * { cursor: grab !important; }
 html[data-tinsel='drag'], html[data-tinsel='drag'] * { cursor: grabbing !important; user-select: none !important; }
+
+/* Rê vào vùng mép trang: con trỏ mũi tên lật trang (ưu tiên hơn con trỏ emoji / con trỏ chữ) */
+.edge-prev, .edge-prev * { cursor: w-resize !important; }
+.edge-next, .edge-next * { cursor: e-resize !important; }

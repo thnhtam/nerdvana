@@ -16,6 +16,7 @@ import Toolbar from './Toolbar';
 import BookmarkPanel from './BookmarkPanel';
 import CameraPanel from '../vision/CameraPanel';
 import VirtualCursor from '../vision/VirtualCursor';
+import { VCURSOR_EVENT, VCLICK_EVENT } from '../ui/SparkleTrail';
 
 function geometry(slots: Slot[], sizes: PageSize[], vw: number, vh: number) {
   const ratio = (p: Slot, other: Slot) => { const s = sizes[(p ?? other ?? 1) - 1]; return s.w / s.h; };
@@ -113,22 +114,60 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
 
   // ---------- Hành động đọc ----------
   const animRef = useRef(anim); animRef.current = anim;
+  const pending = useRef<'next' | 'prev' | null>(null);
+  const busy = useRef(false);       // bấm lật trong lúc đang lật: nhớ lại, lật tiếp ngay sau
   const goTo = useCallback(async (n: number, dir?: 'next' | 'prev') => {
-    if (!count || !source || !geo || animRef.current) return;
+    if (!count || !source || !geo) return;
+    if (animRef.current || busy.current) { if (dir) pending.current = dir; return; }
     const target = startOf(Math.max(1, Math.min(count, n)), count, layoutMode);
     if (target === page) { toast(target === 1 ? 'Đang ở bìa sách' : 'Đã tới trang cuối', 1200); return; }
     getSelection()?.removeAllRanges(); setHlMenu(null);
     if (viewRef.current.s > 1.001) { setPage(target); return; }     // đang zoom: chuyển thẳng, không hiệu ứng
+    busy.current = true;                                           // đang chuẩn bị ảnh cho hiệu ứng
     const to = slotsOf(target, count, layoutMode);
     // Chuẩn bị sẵn ảnh các trang dùng trong hiệu ứng (thường đã có trong bộ đệm).
     if (source.kind === 'pdf') {
-      await Promise.all([...slots, ...to].map((s, i) => (s ? getPageBitmap(source.doc, s, geo.widths[i % geo.widths.length], res) : null)));
+      try { await Promise.all([...slots, ...to].map((s, i) => (s ? getPageBitmap(source.doc, s, geo.widths[i % geo.widths.length], res) : null))); }
+      catch { /* thiếu ảnh thì hiệu ứng tự vẽ nền trống */ }
     }
     setAnim({ dir: dir ?? (target > page ? 'next' : 'prev'), from: slots, to, target });
+    busy.current = false;
   }, [count, source, geo, page, layoutMode, slots, res, toast]);
   const onAnimDone = useCallback(() => { setPage(p => animRef.current?.target ?? p); setAnim(null); }, []);
   const next = useCallback(() => goTo(nextOf(page, count, layoutMode), 'next'), [goTo, page, count, layoutMode]);
   const prev = useCallback(() => goTo(prevOf(page, count, layoutMode), 'prev'), [goTo, page, count, layoutMode]);
+  useEffect(() => {
+    if (anim || !pending.current) return;
+    const d = pending.current; pending.current = null;
+    if (d === 'next') next(); else prev();
+  }, [anim, next, prev]);
+
+  // ---------- Vùng bấm mép trang ----------
+  // Bấm vào lề ngoài trang (cả phần nền tối bên ngoài) để lật. Không đặt lớp phủ lên trang nên không cản chọn chữ:
+  // chỉ xét vị trí khi bấm-thả tại chỗ (không kéo, không bôi chữ).
+  const [edgeHover, setEdgeHover] = useState<'prev' | 'next' | null>(null);
+  const edgeAt = useCallback((x: number, y: number): 'prev' | 'next' | null => {
+    if (viewRef.current.s > 1.001) return null;
+    const vp = viewportRef.current?.getBoundingClientRect();
+    const c = viewportRef.current?.querySelector('[data-testid=content]')?.getBoundingClientRect();
+    if (!vp || !c || y < vp.top || y > vp.bottom || x < vp.left || x > vp.right) return null;
+    const pageW = c.width / Math.max(1, slots.length);
+    const band = Math.max(56, pageW * 0.15);                     // ~15% chiều rộng một trang, tối thiểu 56px
+    if (x < c.left + band) return 'prev';
+    if (x > c.right - band) return 'next';
+    return null;
+  }, [slots.length]);
+  // Con trỏ cử chỉ: rê vào mép hiện gợi ý, khép chữ V ở mép để lật (sự kiện từ lớp cử chỉ).
+  useEffect(() => {
+    const onV = (e: Event) => { const p = (e as CustomEvent<{ x: number; y: number }>).detail; setEdgeHover(edgeAt(p.x, p.y)); };
+    const onVClick = (e: Event) => {
+      const p = (e as CustomEvent<{ x: number; y: number }>).detail;
+      const z = edgeAt(p.x, p.y);
+      if (z === 'next') next(); else if (z === 'prev') prev();
+    };
+    addEventListener(VCURSOR_EVENT, onV); addEventListener(VCLICK_EVENT, onVClick);
+    return () => { removeEventListener(VCURSOR_EVENT, onV); removeEventListener(VCLICK_EVENT, onVClick); };
+  }, [edgeAt, next, prev]);
 
   const toViewport = useCallback((p: Point) => {
     const r = viewportRef.current!.getBoundingClientRect();
@@ -200,6 +239,7 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
         case 'ArrowLeft': if (zoomed) panBy(step, 0); else prev(); break;
         case 'ArrowDown': if (zoomed) panBy(0, -step); break;
         case 'ArrowUp': if (zoomed) panBy(0, step); break;
+        case ' ': if (zoomed) return; if (e.shiftKey) prev(); else next(); break;   // Space / Shift+Space như trình đọc sách
         case 'PageDown': next(); break;
         case 'PageUp': prev(); break;
         case 'Home': goTo(1, 'prev'); break;
@@ -223,14 +263,24 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
       const r = el.getBoundingClientRect();
       if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomTo(viewRef.current.s * Math.exp(-e.deltaY * 0.002), { x: e.clientX - r.left, y: e.clientY - r.top }); }
       else if (viewRef.current.s > 1.001) { e.preventDefault(); panBy(-e.deltaX, -e.deltaY); }
+      else if (Math.abs(e.deltaX) > Math.abs(e.deltaY) * 1.5) {
+        // Touchpad: vuốt ngang hai ngón = lật trang (gom các sự kiện của một lần vuốt, lật một lần).
+        e.preventDefault();
+        const w = wheelSwipe.current, now = performance.now();
+        if (now - w.last > 250) { w.sum = 0; w.fired = false; }
+        w.last = now; w.sum += e.deltaX;
+        if (!w.fired && Math.abs(w.sum) > 80) { w.fired = true; if (w.sum > 0) next(); else prev(); }
+      }
     };
     el.addEventListener('wheel', onWheel, { passive: false });
     return () => el.removeEventListener('wheel', onWheel);
-  }, [zoomTo, panBy, source]);
+  }, [zoomTo, panBy, source, next, prev]);
+  const wheelSwipe = useRef({ sum: 0, last: 0, fired: false });
   const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const touch = useRef<{ x: number; y: number; t: number } | null>(null);
   const spaceHeld = useRef(false);
   useEffect(() => {
-    const down = (e: KeyboardEvent) => { if (e.code === 'Space' && !(e.target as HTMLElement)?.closest('input')) { spaceHeld.current = true; e.preventDefault(); } };
+    const down = (e: KeyboardEvent) => { if (e.code === 'Space' && viewRef.current.s > 1.001 && !(e.target as HTMLElement)?.closest('input')) { spaceHeld.current = true; e.preventDefault(); } };
     const up = (e: KeyboardEvent) => { if (e.code === 'Space') spaceHeld.current = false; };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up);
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); };
@@ -282,9 +332,11 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
       />
 
       <div ref={viewportRef} data-testid="viewport"
-        className={`relative flex-1 overflow-hidden ${zoomed ? 'cursor-grab' : ''}`}
+        className={`relative flex-1 touch-pan-y overflow-hidden ${zoomed ? 'cursor-grab' : ''} ${edgeHover ? `edge-${edgeHover}` : ''}`}
+        onPointerLeave={() => setEdgeHover(null)}
         onPointerDown={e => {
           setHlMenu(null);
+          if (e.pointerType === 'touch') touch.current = { x: e.clientX, y: e.clientY, t: performance.now() };
           // Kéo trên chữ = chọn chữ; kéo chỗ trống, giữ phím Space hoặc dùng nút chuột giữa = di chuyển trang.
           const onText = !!(e.target as Element).closest('.textLayer span, .epubText');
           if (zoomed && ((e.button === 0 && (!onText || spaceHeld.current)) || e.button === 1)) {
@@ -292,6 +344,7 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
           }
         }}
         onPointerMove={e => {
+          if (e.pointerType === 'mouse' && !e.buttons) { const z = edgeAt(e.clientX, e.clientY); if (z !== edgeHover) setEdgeHover(z); }
           if (!drag.current) return;
           panBy(e.clientX - drag.current.x, e.clientY - drag.current.y);
           drag.current = { x: e.clientX, y: e.clientY, moved: true };
@@ -302,7 +355,16 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
           const sel = getSelection();
           if (pen && sel && !sel.isCollapsed) { commitSelection(); return; }   // thả chuột sau khi chọn chữ = highlight
           const h = highlightAt(e.clientX, e.clientY);
-          if (h) setHlMenu({ id: h.id, x: e.clientX, y: e.clientY });
+          if (h) { setHlMenu({ id: h.id, x: e.clientX, y: e.clientY }); return; }
+          // Màn hình cảm ứng: vuốt ngang = lật trang
+          const t = touch.current; touch.current = null;
+          if (t && !zoomed) {
+            const dx = e.clientX - t.x, dy = e.clientY - t.y;
+            if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(dy) && performance.now() - t.t < 600) { if (dx < 0) next(); else prev(); return; }
+          }
+          if (e.button !== 0 || (sel && !sel.isCollapsed)) return;
+          const z = edgeAt(e.clientX, e.clientY);
+          if (z === 'next') next(); else if (z === 'prev') prev();
         }}
       >
         {geo && (
@@ -310,14 +372,16 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
             style={{ width: geo.w, height: geo.h, transform: `translate(${shown.tx}px, ${shown.ty}px) scale(${shown.s})` }}>
             <FlipBook source={source} slots={slots} widths={geo.widths} h={geo.h} res={res} hasText={book.hasTextLayer}
               highlights={highlights} anim={anim} onAnimDone={onAnimDone} />
-            {!zoomed && !anim && (<>
-              <button aria-label="Trang trước" data-testid="edge-prev" onClick={prev}
-                className="absolute inset-y-0 left-0 z-[4] w-[4%] cursor-w-resize hover:bg-gradient-to-r hover:from-accent/15" />
-              <button aria-label="Trang sau" data-testid="edge-next" onClick={next}
-                className="absolute inset-y-0 right-0 z-[4] w-[4%] cursor-e-resize hover:bg-gradient-to-l hover:from-accent/15" />
-            </>)}
+
           </div>
         )}
+        {/* Gợi ý vùng bấm mép trang (không bắt sự kiện) */}
+        {!zoomed && !anim && (['prev', 'next'] as const).map(z => (
+          <div key={z} data-testid={`edge-${z}`} aria-hidden
+            className={`pointer-events-none absolute inset-y-0 z-[5] flex w-28 items-center transition-opacity duration-150 ${z === 'prev' ? 'left-0 justify-start bg-gradient-to-r pl-2' : 'right-0 justify-end bg-gradient-to-l pr-2'} from-accent/20 to-transparent ${edgeHover === z ? 'opacity-100' : 'opacity-0'}`}>
+            <span className="grid h-10 w-10 place-items-center rounded-full bg-black/45 text-2xl text-accent">{z === 'prev' ? '‹' : '›'}</span>
+          </div>
+        ))}
         {zoomed && (
           <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs text-muted">
             Đang zoom {Math.round(shown.s * 100)}%: kéo chuột, phím mũi tên hoặc đưa con trỏ ra mép để di chuyển · phím 0 về 100%
