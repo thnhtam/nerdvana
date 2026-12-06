@@ -1,8 +1,8 @@
-import { useRef, type RefObject } from 'react';
-import { X, ZoomIn, ZoomOut, Crosshair } from 'lucide-react';
+import { useRef, useState, type RefObject } from 'react';
+import { X, ZoomIn, ZoomOut, Crosshair, GripHorizontal } from 'lucide-react';
 import { MODE_LABEL } from '../../gesture/types';
 import type { GestureStatus } from '../../hooks/useGestureControl';
-import type { Settings } from '../../database/db';
+import type { Corner, Settings } from '../../database/db';
 
 interface Props {
   cvOn: boolean; status: GestureStatus; settings: Settings; panel: string;
@@ -25,6 +25,12 @@ const GESTURES: [string, string][] = [
 
 const PREVIEW_W = { S: 240, M: 340, L: 480 } as const;
 
+// Vị trí khung camera theo góc. Góc trên nằm dưới thanh công cụ.
+const CORNER_POS: Record<Corner, string> = {
+  br: 'bottom-3 right-3', bl: 'bottom-3 left-3', tr: 'top-16 right-3', tl: 'top-16 left-3',
+};
+const CORNER_LABEL: Record<Corner, string> = { tl: 'trên trái', tr: 'trên phải', bl: 'dưới trái', br: 'dưới phải' };
+
 export default function CameraPanel({ cvOn, status, settings, panel, videoRef, overlayRef, onSettings, onClosePanel }: Props) {
   const showCam = cvOn && settings.showCamera;
   const dragging = useRef(false);
@@ -35,11 +41,48 @@ export default function CameraPanel({ cvOn, status, settings, panel, videoRef, o
     onSettings({ cropX: 1 - (e.clientX - r.left) / r.width, cropY: (e.clientY - r.top) / r.height });
   };
   const d = status.debug;
+  const corner: Corner = settings.cameraCorner ?? 'br';
+  // Kéo thanh tiêu đề để dời khung; thả ra thì khung tự bám vào góc gần nhất.
+  const [shift, setShift] = useState<{ x: number; y: number } | null>(null);
+  const grab = useRef<{ x: number; y: number } | null>(null);
+  const onGripDown = (e: React.PointerEvent) => {
+    grab.current = { x: e.clientX, y: e.clientY }; (e.currentTarget as Element).setPointerCapture(e.pointerId); setShift({ x: 0, y: 0 });
+  };
+  const onGripMove = (e: React.PointerEvent) => {
+    if (grab.current) setShift({ x: e.clientX - grab.current.x, y: e.clientY - grab.current.y });
+  };
+  const onGripUp = (e: React.PointerEvent) => {
+    if (!grab.current) return;
+    grab.current = null; setShift(null);
+    const box = (e.currentTarget as Element).closest('aside')!.getBoundingClientRect();
+    const cx = box.left + box.width / 2, cy = box.top + box.height / 2;
+    const next = `${cy < innerHeight / 2 ? 't' : 'b'}${cx < innerWidth / 2 ? 'l' : 'r'}` as Corner;
+    if (next !== corner) onSettings({ cameraCorner: next });
+  };
+  // Bảng cài đặt / hướng dẫn mở ở bên phải; nếu khung camera đang ở trên phải thì đưa bảng sang trái.
+  const sidePanel = corner === 'tr' ? 'left-3' : 'right-3';
+  // Thanh trạng thái nằm ở góc dưới không có camera.
+  const statusPos = corner === 'bl' ? 'right-3' : 'left-3';
   return (
     <>
       {/* Video luôn được gắn vào trang để camera có chỗ phát; khi ẩn thì chỉ làm trong suốt. */}
-      <aside className={`fixed bottom-3 right-3 z-30 rounded-xl bg-panel p-2 shadow-2xl ${showCam ? '' : 'pointer-events-none -z-10 opacity-0'}`}
-        style={{ width: PREVIEW_W[settings.previewSize] }} data-testid="camera-panel">
+      <aside className={`fixed ${CORNER_POS[corner]} z-30 rounded-xl bg-panel p-2 shadow-2xl ${showCam ? '' : 'pointer-events-none -z-10 opacity-0'}`}
+        style={{ width: PREVIEW_W[settings.previewSize], transform: shift ? `translate(${shift.x}px, ${shift.y}px)` : undefined }}
+        data-testid="camera-panel" data-corner={corner}>
+        <div className="mb-1.5 flex items-center gap-1 text-xs text-muted">
+          <div className="flex flex-1 cursor-grab touch-none select-none items-center gap-1.5 rounded px-1 py-0.5 hover:bg-white/10 active:cursor-grabbing"
+            title="Kéo để dời khung camera sang góc khác" data-testid="camera-grip"
+            onPointerDown={onGripDown} onPointerMove={onGripMove} onPointerUp={onGripUp} onPointerCancel={onGripUp}>
+            <GripHorizontal size={14} /> Camera
+          </div>
+          <div className="grid grid-cols-2 gap-0.5" role="group" aria-label="Chọn góc đặt khung camera">
+            {(['tl', 'tr', 'bl', 'br'] as const).map(c => (
+              <button key={c} aria-label={`Đặt khung camera góc ${CORNER_LABEL[c]}`} title={`Góc ${CORNER_LABEL[c]}`}
+                onClick={() => onSettings({ cameraCorner: c })}
+                className={`h-2.5 w-3.5 rounded-sm ${corner === c ? 'bg-accent' : 'bg-white/20 hover:bg-white/40'}`} />
+            ))}
+          </div>
+        </div>
         <div className="relative aspect-video cursor-move touch-none overflow-hidden rounded-md bg-black"
           title="Kéo để dời vùng nhận diện, lăn chuột để thu phóng"
           onPointerDown={e => { dragging.current = true; (e.currentTarget as Element).setPointerCapture(e.pointerId); moveCrop(e); }}
@@ -65,7 +108,7 @@ export default function CameraPanel({ cvOn, status, settings, panel, videoRef, o
       </aside>
 
       {cvOn && (
-        <div className="fixed bottom-3 left-3 z-30 flex gap-1.5 rounded-full bg-panel/90 px-2 py-1.5 shadow-lg" data-testid="cv-status">
+        <div className={`fixed bottom-3 ${statusPos} z-30 flex gap-1.5 rounded-full bg-panel/90 px-2 py-1.5 shadow-lg`} data-testid="cv-status">
           <Chip ok={status.state === 'on'}>Camera: {status.state === 'on' ? 'bật' : status.state === 'loading' ? 'đang mở' : 'tắt'}</Chip>
           <Chip ok={status.hands > 0}>{status.hands > 0 ? 'Thấy tay' : 'Không thấy tay'}</Chip>
           <Chip>{MODE_LABEL[status.mode]}</Chip>
@@ -73,7 +116,7 @@ export default function CameraPanel({ cvOn, status, settings, panel, videoRef, o
       )}
 
       {panel === 'settings' && (
-        <aside className="fixed right-3 top-16 z-30 w-80 rounded-xl bg-panel p-4 shadow-2xl">
+        <aside className={`fixed ${sidePanel} top-16 z-40 w-80 rounded-xl bg-panel p-4 shadow-2xl`}>
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold">Cài đặt cử chỉ</h2>
             <button aria-label="Đóng" onClick={onClosePanel} className="rounded p-1 hover:bg-white/10"><X size={16} /></button>
@@ -92,6 +135,7 @@ export default function CameraPanel({ cvOn, status, settings, panel, videoRef, o
             <input type="checkbox" checked={settings.showCamera} onChange={e => onSettings({ showCamera: e.target.checked })} />
             Hiện khung camera
           </label>
+          <p className="mb-3 text-xs text-muted">Khi tay đang trong khung camera, con trỏ chuột tạm ẩn để chỉ còn con trỏ tay. Di chuột là con trỏ chuột hiện lại ngay.</p>
           {cvOn && d?.f && (
             <pre className="whitespace-pre-wrap rounded-md bg-bg p-2 font-sans text-xs text-muted">
               {`FPS ${status.fps.toFixed(0)} · tư thế ${d.pose} · chế độ ${d.mode}
@@ -103,7 +147,7 @@ vGap ${d.f.vGap.toFixed(2)} (khép < 0.28, dang > 0.42) · lGap ${d.f.lGap.toFix
       )}
 
       {panel === 'help' && (
-        <aside className="fixed right-3 top-16 z-30 w-96 rounded-xl bg-panel p-4 shadow-2xl" data-testid="help-panel">
+        <aside className={`fixed ${sidePanel} top-16 z-40 w-96 rounded-xl bg-panel p-4 shadow-2xl`} data-testid="help-panel">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold">Cử chỉ tay</h2>
             <button aria-label="Đóng" onClick={onClosePanel} className="rounded p-1 hover:bg-white/10"><X size={16} /></button>

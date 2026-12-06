@@ -61,7 +61,7 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
       engine.on('cursor', p => {
         const s = toPx(p);
         if (cursor.current) cursor.current.style.transform = `translate(${s.x}px, ${s.y}px)`;
-        window.dispatchEvent(new CustomEvent(VCURSOR_EVENT, { detail: s }));
+        if (!cursor.current?.hidden) window.dispatchEvent(new CustomEvent(VCURSOR_EVENT, { detail: s }));
         const el = document.elementFromPoint(s.x, s.y)?.closest(CLICKABLE) ?? null;
         if (el !== hover) { hover?.classList.remove('vhover'); el?.classList.add('vhover'); hover = el; }
       }),
@@ -101,6 +101,17 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
   useEffect(() => {
     if (!enabled || !video.current) return;
     let lastT = 0; let lastStatus = 0;
+    // Chỉ hiện một con trỏ: khi tay đang trong khung thì ẩn con trỏ chuột và dùng con trỏ tay;
+    // khi người dùng di chuột/touchpad thì con trỏ chuột hiện lại, con trỏ tay tạm ẩn ~1,2 giây.
+    const root = document.documentElement;
+    let lastMouse = 0;
+    const onMouse = (e: PointerEvent) => {
+      if (!e.isTrusted || e.pointerType === 'touch') return;
+      lastMouse = performance.now();
+      if (root.dataset.pointer === 'hand') { delete root.dataset.pointer; if (cursor.current) cursor.current.hidden = true; }
+    };
+    window.addEventListener('pointermove', onMouse, true);
+    window.addEventListener('pointerdown', onMouse, true);
     const tracker = new HandTracker(video.current, frame => {
       const st = engine.update(frame.hands, frame.t, frame.aspect);
       const dt = lastT ? Math.min(0.1, (frame.t - lastT) / 1000) : 0; lastT = frame.t;
@@ -116,7 +127,9 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
         const el = cursor.current;
         el.dataset.mode = st.mode;
         el.dataset.state = st.press ? (st.press.dragging ? 'drag' : 'press') : st.vArmed ? 'armed' : '';
-        el.hidden = frame.hands.length === 0;
+        const handActive = frame.hands.length > 0 && performance.now() - lastMouse > 1200;
+        el.hidden = !handActive;
+        if (handActive) root.dataset.pointer = 'hand'; else delete root.dataset.pointer;
         const badge = el.querySelector('[data-badge]') as HTMLElement | null;
         if (badge) badge.textContent = st.mode === 'L' ? `🔍 ${Math.round(actions.current.zoomLevel() * 100)}%` : '';
       }
@@ -146,6 +159,9 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
     );
     return () => {
       tracker.stop(); engine.reset();
+      window.removeEventListener('pointermove', onMouse, true);
+      window.removeEventListener('pointerdown', onMouse, true);
+      delete root.dataset.pointer;
       overlay.current?.getContext('2d')?.clearRect(0, 0, overlay.current.width, overlay.current.height);
       setStatus({ state: 'off', hands: 0, mode: 'none', fps: 0 });
     };

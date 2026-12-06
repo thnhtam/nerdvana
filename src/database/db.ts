@@ -29,6 +29,8 @@ export interface Highlight {
   color: string; createdAt: number;
 }
 
+export type Corner = 'br' | 'bl' | 'tr' | 'tl';
+
 export interface Settings {
   key: 'app';
   minCutoff: number;
@@ -38,6 +40,7 @@ export interface Settings {
   cropX: number;           // tâm vùng cắt, theo khung camera CHƯA lật gương (0–1)
   cropY: number;
   previewSize: 'S' | 'M' | 'L';
+  cameraCorner: Corner;    // góc màn hình đặt khung camera
   pageLayout: 'double' | 'single';
   highlightColor: string;
 }
@@ -45,7 +48,7 @@ export interface Settings {
 export const HIGHLIGHT_COLORS = ['#ffd84d', '#7ee08a', '#7cc7ff', '#ff9ec7'];
 export const DEFAULT_SETTINGS: Settings = {
   key: 'app', minCutoff: 1.0, beta: 10, showCamera: true,
-  cameraZoom: 1, cropX: 0.5, cropY: 0.5, previewSize: 'M', pageLayout: 'double', highlightColor: HIGHLIGHT_COLORS[0],
+  cameraZoom: 1, cropX: 0.5, cropY: 0.5, previewSize: 'M', cameraCorner: 'br', pageLayout: 'double', highlightColor: HIGHLIGHT_COLORS[0],
 };
 
 export const db = new Dexie('nerdvana') as Dexie & {

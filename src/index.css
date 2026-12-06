@@ -64,3 +64,6 @@ body { margin: 0; background: var(--color-bg); color: var(--color-ink); }
 .epubText td, .epubText th { border: 1px solid #ccc; padding: 2px 6px; }
 .epubText pre { white-space: pre-wrap; font-size: 0.85em; }
 .epubText ::selection { background: rgb(232 163 61 / 0.35); }
+
+/* Đang dùng tay: ẩn con trỏ chuột để chỉ còn một con trỏ (độ ưu tiên cao hơn quy tắc con trỏ emoji) */
+html[data-pointer='hand'], html[data-pointer='hand'] *, html[data-pointer='hand'] *::before, html[data-pointer='hand'] *::after { cursor: none !important; }
