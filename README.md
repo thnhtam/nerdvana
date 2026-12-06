@@ -42,3 +42,11 @@ tests/            vitest
 
 ## Chưa có
 Màn hình hiệu chỉnh lần đầu, chọn tay thuận, bộ kiểm thử thủ công theo AC01–AC16.
+
+## Quyền riêng tư và bảo mật
+
+- Toàn bộ chạy trong trình duyệt. Video camera được xử lý ngay trên máy (MediaPipe), không gửi đi đâu.
+- Sách, bookmark, highlight lưu trong IndexedDB của trình duyệt từng người; người khác mở cùng link không thấy được.
+- Không có máy chủ, tài khoản, khóa API hay theo dõi người dùng. Mô hình nhận diện tay và thư viện được đóng gói sẵn trong trang, không tải từ CDN.
+- EPUB được lọc theo danh sách thẻ cho phép (bỏ script, sự kiện on*, liên kết, iframe, style, ảnh ngoài). PDF hiển thị bằng PDF.js, không chạy JavaScript hay form XFA trong PDF.
+- Bản build có Content-Security-Policy: chỉ chạy mã của chính trang và không kết nối tới máy chủ khác.

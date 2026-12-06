@@ -17,7 +17,7 @@ export async function openPdf(data: ArrayBuffer): Promise<PDFDocumentProxy> {
   if (!head.includes('%PDF')) throw new PdfError('not-pdf', 'Tệp không phải PDF.');
   try {
     // Truyền bản sao vì PDF.js chuyển quyền sở hữu buffer sang worker.
-    return await pdfjs.getDocument({ data: bytes.slice() }).promise;
+    return await pdfjs.getDocument({ data: bytes.slice(), enableXfa: false }).promise;
   } catch (e) {
     if ((e as Error)?.name === 'PasswordException') throw new PdfError('password', 'PDF có mật khẩu: bản này chưa hỗ trợ.');
     throw new PdfError('broken', 'Không đọc được PDF (tệp có thể bị hỏng).');
