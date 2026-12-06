@@ -1,0 +1,155 @@
+// Nối module Computer Vision + lớp nhận diện cử chỉ với "hành động đọc".
+// Chỉ được dùng trong Phòng đọc; camera bật khi enabled = true và được giải phóng khi tắt hoặc rời phòng.
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { GestureEngine } from '../gesture/engine';
+import type { FrameState, Mode, Point } from '../gesture/types';
+import { HandTracker, drawHands, type CropSetting } from '../vision/handTracker';
+import { caretAt, selectBetween, snapToWord } from '../lib/textSelection';
+import { edgeSpeed } from '../lib/viewTransform';
+import { VCURSOR_EVENT } from '../components/ui/SparkleTrail';
+
+export interface GestureActions {
+  next(): void;
+  prev(): void;
+  zoomLevel(): number;
+  zoomTo(scale: number, anchorScreen: Point): void;
+  panBy(dx: number, dy: number): void;
+  notify(msg: string): void;
+  openBook(): void;               // hai tay tách ra
+  closeBook(): void;              // hai tay chụm lại
+  commitSelection(): void;        // kéo chữ V xong: biến vùng chọn thành highlight
+}
+
+export interface GestureStatus {
+  state: 'off' | 'loading' | 'on' | 'error';
+  error?: string;
+  hands: number;
+  mode: Mode;
+  fps: number;
+  debug?: FrameState;
+}
+
+interface Opts {
+  enabled: boolean;
+  actions: RefObject<GestureActions>;
+  video: RefObject<HTMLVideoElement | null>;
+  overlay: RefObject<HTMLCanvasElement | null>;
+  cursor: RefObject<HTMLDivElement | null>;
+  viewport: RefObject<HTMLDivElement | null>;
+  smoothing: { minCutoff: number; beta: number };
+  crop: CropSetting;
+}
+
+const toPx = (p: Point) => ({ x: p.x * innerWidth, y: p.y * innerHeight });
+const CLICKABLE = 'button, select, input, a, [data-gesture-click]';
+
+export function useGestureControl({ enabled, actions, video, overlay, cursor, viewport, smoothing, crop }: Opts): GestureStatus {
+  const cropRef = useRef(crop); cropRef.current = crop;
+  const [status, setStatus] = useState<GestureStatus>({ state: 'off', hands: 0, mode: 'none', fps: 0 });
+  const engineRef = useRef<GestureEngine>(null as unknown as GestureEngine);
+  engineRef.current ??= new GestureEngine();
+  const engine = engineRef.current;
+
+  useEffect(() => { engine.setSmoothing(smoothing.minCutoff, smoothing.beta); }, [engine, smoothing.minCutoff, smoothing.beta]);
+
+  // Sự kiện cử chỉ -> hành động đọc
+  useEffect(() => {
+    let hover: Element | null = null;
+    let zoom0 = 1; let anchor: Point = { x: 0.5, y: 0.5 };
+    let selAnchor: ReturnType<typeof caretAt> = null;
+    const offs = [
+      engine.on('cursor', p => {
+        const s = toPx(p);
+        if (cursor.current) cursor.current.style.transform = `translate(${s.x}px, ${s.y}px)`;
+        window.dispatchEvent(new CustomEvent(VCURSOR_EVENT, { detail: s }));
+        const el = document.elementFromPoint(s.x, s.y)?.closest(CLICKABLE) ?? null;
+        if (el !== hover) { hover?.classList.remove('vhover'); el?.classList.add('vhover'); hover = el; }
+      }),
+      engine.on('click', p => {
+        const s = toPx(p);
+        const r = document.createElement('div');
+        r.className = 'ripple pointer-events-none fixed z-[60] -ml-5 -mt-5 h-10 w-10 rounded-full border-2 border-ok';
+        r.style.left = `${s.x}px`; r.style.top = `${s.y}px`;
+        document.body.append(r); setTimeout(() => r.remove(), 450);
+        const el = document.elementFromPoint(s.x, s.y)?.closest(CLICKABLE) as HTMLElement | null;
+        if (!el) return;
+        if (el instanceof HTMLInputElement && el.type !== 'checkbox' && el.type !== 'range') el.focus();
+        else el.click();
+      }),
+      engine.on('swipe', s => {
+        if (actions.current.zoomLevel() > 1.001) { actions.current.notify('Đang zoom: về 100% để vuốt lật trang'); return; }
+        if (s.action === 'next') actions.current.next(); else actions.current.prev();
+      }),
+      engine.on('zoomStart', p => { zoom0 = actions.current.zoomLevel(); anchor = p; }),
+      engine.on('zoom', z => actions.current.zoomTo(zoom0 * z.factor, anchor)),
+      engine.on('handsApart', () => actions.current.openBook()),
+      engine.on('handsTogether', () => actions.current.closeBook()),
+      // Kéo chữ V trên chữ = chọn văn bản (bám theo từ), nhả ra = highlight.
+      engine.on('dragStart', p => {
+        const s = toPx(p);
+        const c = caretAt(s.x, s.y);
+        selAnchor = c ? snapToWord(c, -1) : null;
+        if (!selAnchor) actions.current.notify('Kéo bắt đầu trên chữ để highlight');
+      }),
+      engine.on('dragMove', p => { if (selAnchor) { const s = toPx(p); selectBetween(selAnchor, s.x, s.y); } }),
+      engine.on('dragEnd', () => { if (selAnchor) actions.current.commitSelection(); selAnchor = null; }),
+    ];
+    return () => { offs.forEach(off => off()); hover?.classList.remove('vhover'); };
+  }, [engine, actions, cursor]);
+
+  // Bật / tắt camera
+  useEffect(() => {
+    if (!enabled || !video.current) return;
+    let lastT = 0; let lastStatus = 0;
+    const tracker = new HandTracker(video.current, frame => {
+      const st = engine.update(frame.hands, frame.t, frame.aspect);
+      const dt = lastT ? Math.min(0.1, (frame.t - lastT) / 1000) : 0; lastT = frame.t;
+
+      // Pan khi con trỏ chạm mép khung đọc (chỉ khi đang zoom và ở chế độ con trỏ).
+      if (st.cursor && (st.mode === 'point' || st.mode === 'two') && actions.current.zoomLevel() > 1.001 && viewport.current) {
+        const r = viewport.current.getBoundingClientRect(); const c = toPx(st.cursor);
+        const vx = edgeSpeed(c.x - r.left, r.width), vy = edgeSpeed(c.y - r.top, r.height);
+        if (vx || vy) actions.current.panBy(vx * dt, vy * dt);
+      }
+
+      if (cursor.current) {
+        const el = cursor.current;
+        el.dataset.mode = st.mode;
+        el.dataset.state = st.press ? (st.press.dragging ? 'drag' : 'press') : st.vArmed ? 'armed' : '';
+        el.hidden = frame.hands.length === 0;
+        const badge = el.querySelector('[data-badge]') as HTMLElement | null;
+        if (badge) badge.textContent = st.mode === 'L' ? `🔍 ${Math.round(actions.current.zoomLevel() * 100)}%` : '';
+      }
+      const ctx = overlay.current?.getContext('2d');
+      if (ctx) {
+        const v = video.current!;
+        const w = Math.round(v.videoWidth / 2), h = Math.round(v.videoHeight / 2);
+        if (ctx.canvas.width !== w || ctx.canvas.height !== h) { ctx.canvas.width = w; ctx.canvas.height = h; }
+        drawHands(ctx, frame.hands, frame.crop);
+      }
+      if (frame.t - lastStatus > 120) {             // cập nhật giao diện ~8 lần/giây là đủ
+        lastStatus = frame.t;
+        setStatus({ state: 'on', hands: frame.hands.length, mode: st.mode, fps: tracker.fps, debug: st });
+      }
+    }, () => cropRef.current);
+    setStatus(s => ({ ...s, state: 'loading', error: undefined }));
+    tracker.start().then(
+      () => setStatus(s => (s.state === 'loading' ? { ...s, state: 'on' } : s)),
+      (e: Error) => {
+        tracker.stop();
+        const msg = e?.name === 'NotAllowedError' ? 'Bạn chưa cho phép dùng camera.'
+          : e?.name === 'NotFoundError' ? 'Không tìm thấy webcam.'
+          : e?.name === 'NotReadableError' ? 'Camera đang được ứng dụng khác dùng.'
+          : 'Không bật được Computer Vision: ' + (e?.message ?? e);
+        setStatus({ state: 'error', error: msg, hands: 0, mode: 'none', fps: 0 });
+      },
+    );
+    return () => {
+      tracker.stop(); engine.reset();
+      overlay.current?.getContext('2d')?.clearRect(0, 0, overlay.current.width, overlay.current.height);
+      setStatus({ state: 'off', hands: 0, mode: 'none', fps: 0 });
+    };
+  }, [enabled, engine, actions, video, overlay, cursor, viewport]);
+
+  return status;
+}

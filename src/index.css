@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #f2ede6;
+  --color-muted: #a59d93;
+  --color-bg: #1d1b19;
+  --color-panel: #2a2724;
+  --color-line: #3a3632;
+  --color-accent: #e8a33d;
+  --color-ok: #6cc28a;
+  --color-warn: #e5736a;
+  --font-sans: system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--color-bg); color: var(--color-ink); }
+
+/* Viền nổi khi con trỏ ảo đang trỏ vào nút */
+.vhover { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+@keyframes ripple { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+.ripple { animation: ripple .4s ease-out forwards; }
+
+/* Lớp văn bản trong suốt của PDF.js (rút gọn từ pdf_viewer.css) để chọn chữ và highlight */
+.textLayer {
+  position: absolute; inset: 0; overflow: clip; opacity: 1; line-height: 1; text-align: initial;
+  letter-spacing: normal; word-spacing: normal; text-size-adjust: none; forced-color-adjust: none;
+  transform-origin: 0 0; z-index: 2; --scale-round-x: 1px; --scale-round-y: 1px;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; }
+.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent { display: contents; }
+.textLayer ::selection { background: rgb(232 163 61 / 0.35); color: transparent; }
+.textLayer br::selection { background: transparent; }
+.textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
+.textLayer.selecting .endOfContent { top: 0; }
+
+/* Hiệu ứng lật trang 3D */
+.flip-stage { perspective: 2600px; }
+.flip-leaf { transform-style: preserve-3d; will-change: transform; }
+.flip-face { position: absolute; inset: 0; backface-visibility: hidden; overflow: hidden; }
+.flip-face.back { transform: rotateY(180deg); }
+
+/* Trang EPUB: chữ thật trong DOM nên chọn/highlight được trực tiếp */
+.epubText {
+  font-family: Georgia, "Times New Roman", "Noto Serif", serif; font-size: 19px; line-height: 1.55; color: #2a241f;
+  text-align: justify; hyphens: auto; overflow-wrap: break-word; user-select: text; cursor: text;
+}
+.epubText p { margin: 0 0 0.7em; text-indent: 0; }
+.epubText h1 { font-size: 1.6em; margin: 0.4em 0 0.6em; line-height: 1.25; text-align: left; }
+.epubText h2 { font-size: 1.35em; margin: 0.4em 0 0.5em; line-height: 1.3; text-align: left; }
+.epubText h3, .epubText h4 { font-size: 1.15em; margin: 0.4em 0 0.4em; text-align: left; }
+.epubText img { max-width: 100%; max-height: 764px; height: auto; display: block; margin: 0.5em auto; break-inside: avoid; }
+.epubText img.epub-fullimg { width: 100%; height: 760px; object-fit: contain; margin: 0; }
+.epubText blockquote { margin: 0.5em 1.2em; font-style: italic; }
+.epubText ul, .epubText ol { padding-left: 1.4em; margin: 0 0 0.7em; }
+.epubText table { border-collapse: collapse; font-size: 0.9em; break-inside: avoid; }
+.epubText td, .epubText th { border: 1px solid #ccc; padding: 2px 6px; }
+.epubText pre { white-space: pre-wrap; font-size: 0.85em; }
+.epubText ::selection { background: rgb(232 163 61 / 0.35); }
