@@ -7,6 +7,9 @@ import { HandTracker, drawHands, type CropSetting } from '../vision/handTracker'
 import { caretAt, selectBetween, snapToWord } from '../lib/textSelection';
 import { edgeSpeed } from '../lib/viewTransform';
 import { VCURSOR_EVENT } from '../components/ui/SparkleTrail';
+import { swipeLog } from '../gesture/swipeLog';
+import type { SwipeView } from '../gesture/engine';
+import type { CropRect } from '../vision/handTracker';
 import { VGRAB_EVENT, type VGrabDetail } from '../components/ui/HolidayDecor';
 
 export interface GestureActions {
@@ -38,13 +41,14 @@ interface Opts {
   cursor: RefObject<HTMLDivElement | null>;
   viewport: RefObject<HTMLDivElement | null>;
   smoothing: { minCutoff: number; beta: number };
+  swipeSensitivity: number;
   crop: CropSetting;
 }
 
 const toPx = (p: Point) => ({ x: p.x * innerWidth, y: p.y * innerHeight });
 const CLICKABLE = 'button, select, input, a, [data-gesture-click]';
 
-export function useGestureControl({ enabled, actions, video, overlay, cursor, viewport, smoothing, crop }: Opts): GestureStatus {
+export function useGestureControl({ enabled, actions, video, overlay, cursor, viewport, smoothing, swipeSensitivity, crop }: Opts): GestureStatus {
   const cropRef = useRef(crop); cropRef.current = crop;
   const [status, setStatus] = useState<GestureStatus>({ state: 'off', hands: 0, mode: 'none', fps: 0 });
   const engineRef = useRef<GestureEngine>(null as unknown as GestureEngine);
@@ -52,6 +56,7 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
   const engine = engineRef.current;
 
   useEffect(() => { engine.setSmoothing(smoothing.minCutoff, smoothing.beta); }, [engine, smoothing.minCutoff, smoothing.beta]);
+  useEffect(() => { engine.setSwipeSensitivity(swipeSensitivity); }, [engine, swipeSensitivity]);
 
   // Sự kiện cử chỉ -> hành động đọc
   useEffect(() => {
@@ -78,6 +83,7 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
         if (el instanceof HTMLInputElement && el.type !== 'checkbox' && el.type !== 'range') el.focus();
         else el.click();
       }),
+      engine.on('swipeAttempt', a => swipeLog.add(a)),
       engine.on('swipe', s => {
         if (actions.current.zoomLevel() > 1.001) { actions.current.notify('Đang zoom: về 100% để vuốt lật trang'); return; }
         if (s.action === 'next') actions.current.next(); else actions.current.prev();
@@ -154,6 +160,7 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
         const w = Math.round(v.videoWidth / 2), h = Math.round(v.videoHeight / 2);
         if (ctx.canvas.width !== w || ctx.canvas.height !== h) { ctx.canvas.width = w; ctx.canvas.height = h; }
         drawHands(ctx, frame.hands, frame.crop);
+        if (swipeLog.get().recording && st.swipe) drawSwipeTrail(ctx, st.swipe, frame.crop, frame.t);
       }
       if (frame.t - lastStatus > 120) {             // cập nhật giao diện ~8 lần/giây là đủ
         lastStatus = frame.t;
@@ -183,4 +190,18 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
   }, [enabled, engine, actions, video, overlay, cursor, viewport]);
 
   return status;
+}
+
+/** Chế độ thử vuốt: vẽ đường đi của lòng bàn tay trong ~1 giây gần nhất (xanh = tay mở, đỏ = không rõ). */
+function drawSwipeTrail(ctx: CanvasRenderingContext2D, sw: SwipeView, crop: CropRect, now: number) {
+  const { width: w, height: h } = ctx.canvas;
+  const X = (x: number) => (crop.x + x * crop.w) * w, Y = (y: number) => (crop.y + y * crop.h) * h;
+  ctx.lineCap = 'round'; ctx.lineWidth = 5;
+  for (let i = 1; i < sw.trail.length; i++) {
+    const a = sw.trail[i - 1], b = sw.trail[i];
+    ctx.globalAlpha = Math.max(0.15, 1 - (now - b.t) / 1200);
+    ctx.strokeStyle = b.ok ? '#5ee08a' : '#ff6b6b';
+    ctx.beginPath(); ctx.moveTo(X(a.x), Y(a.y)); ctx.lineTo(X(b.x), Y(b.y)); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
 }

@@ -1,6 +1,6 @@
 // Chạy: node tests/gestures.test.mjs
 // Tạo bàn tay giả (21 điểm mốc) cho từng tư thế, đưa qua GestureEngine và kiểm tra sự kiện.
-import { test, expect } from 'vitest';
+import { test, expect, describe } from 'vitest';
 import assert from 'node:assert/strict';
 import { GestureEngine, features, classifyPose, zoomFactor } from '../src/gesture/engine';
 import { OneEuroFilter } from '../src/gesture/oneEuroFilter';
@@ -230,4 +230,79 @@ test('hai tay, một tay chỉ trỏ: con trỏ vẫn bám đúng tay đang dùn
   for (let i = 0; i < 15; i++) { t += 33; e.update(i % 2 ? [POSES.fist({ cx: 0.8 }), pointer(0.3)] : [pointer(0.3), POSES.fist({ cx: 0.8 })], t, ASPECT); }
   expect(Math.abs(e.cursor!.x - x0)).toBeLessThan(0.02);
   expect(e.mode).toBe('point');
+});
+
+// ----- Vuốt lật trang: các kiểu vuốt thực tế -----
+function swipeRig() {
+  const e = new GestureEngine(); const acts: string[] = []; const tries: any[] = []; let t = 0;
+  e.on('swipe', s => acts.push(s.action)); e.on('swipeAttempt', a => tries.push(a));
+  const run = (fn: ((i: number, n: number) => Landmark[] | null), ms: number, step = 33) => {
+    const n = Math.round(ms / step);
+    for (let i = 0; i < n; i++) { t += step; e.update(fn(i, n), t, ASPECT); }
+  };
+  return { e, acts, tries, run };
+}
+const openAt = (cx: number, o: any = {}) => POSES.open({ cx, ...o });
+const ease = (u: number) => 0.5 - 0.5 * Math.cos(Math.PI * u);   // tăng tốc rồi giảm tốc như tay thật
+
+describe('vuốt lật trang', () => {
+  test('vuốt chậm tự nhiên (0,45 giây) vẫn lật', () => {
+    const { acts, run } = swipeRig();
+    run(() => openAt(0.35), 300);
+    run((i, n) => openAt(0.35 + 0.3 * ease(i / n)), 450);
+    run(() => openAt(0.65), 300);
+    expect(acts).toEqual(['next']);
+  });
+  test('vuốt nhanh bị mất dấu tay 2 khung hình giữa chừng vẫn lật', () => {
+    const { acts, run } = swipeRig();
+    run(() => openAt(0.6), 300);
+    run((i, n) => (i === 2 || i === 3 ? null : openAt(0.6 - 0.3 * ease(i / n))), 200);
+    run(() => openAt(0.3), 300);
+    expect(acts).toEqual(['prev']);
+  });
+  test('vuốt ra khỏi khung hình vẫn lật', () => {
+    const { acts, run } = swipeRig();
+    run(() => openAt(0.55), 300);
+    run((i, n) => openAt(0.55 + 0.32 * (i / n)), 130);
+    run(() => null, 400);
+    expect(acts).toEqual(['next']);
+  });
+  test('ngồi xa (tay nhỏ) vuốt quãng ngắn trên ảnh vẫn lật', () => {
+    const { acts, run } = swipeRig();
+    run(() => openAt(0.45, { scale: 0.06 }), 300);
+    run((i, n) => openAt(0.45 + 0.12 * ease(i / n), { scale: 0.06 }), 300);
+    run(() => openAt(0.57, { scale: 0.06 }), 300);
+    expect(acts).toEqual(['next']);
+  });
+  test('vuốt rồi đưa tay về, rồi vuốt tiếp: lật 2 lần cùng chiều', () => {
+    const { acts, run } = swipeRig();
+    run(() => openAt(0.35), 300);
+    for (let k = 0; k < 2; k++) {
+      run((i, n) => openAt(0.35 + 0.3 * ease(i / n)), 230);
+      run((i, n) => openAt(0.65 - 0.3 * ease(i / n)), 330);   // đưa tay về ngay
+    }
+    expect(acts).toEqual(['next', 'next']);
+  });
+  test('bàn tay bị nhận nhầm tư thế vài khung khi vuốt vẫn lật', () => {
+    const { acts, run } = swipeRig();
+    run(() => openAt(0.35), 300);
+    run((i, n) => (i % 3 === 1 ? POSES.vOpen({ cx: 0.35 + 0.3 * ease(i / n) }) : openAt(0.35 + 0.3 * ease(i / n))), 260);
+    run(() => openAt(0.65), 300);
+    expect(acts).toEqual(['next']);
+  });
+  test('tay run, di chuyển dọc, chỉ ngón trỏ đi nhanh: không lật', () => {
+    const { acts, run } = swipeRig();
+    run((i) => openAt(0.5 + (i % 2 ? 0.01 : -0.01)), 1000);
+    run((i, n) => openAt(0.5, { cy: 0.4 + 0.4 * ease(i / n) }), 300);
+    run((i, n) => POSES.point({ cx: 0.3 + 0.4 * ease(i / n) }), 250);
+    expect(acts).toEqual([]);
+  });
+  test('vuốt quá ngắn được ghi lại kèm lý do', () => {
+    const { acts, tries, run } = swipeRig();
+    run(() => openAt(0.45), 300);
+    run((i, n) => openAt(0.45 + 0.06 * ease(i / n)), 120);
+    run(() => openAt(0.51), 300);
+    expect(acts).toEqual([]);
+    expect(tries.at(-1)?.reason).toBe('short');
+  });
 });

@@ -257,7 +257,7 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
   const setLayout = (l: Settings['pageLayout']) => { updateSettings({ pageLayout: l }); setPage(p => startOf(p, count, l)); setView({ s: 1, tx: 0, ty: 0 }); };
   const smoothing = useMemo(() => ({ minCutoff: settings.minCutoff, beta: settings.beta }), [settings.minCutoff, settings.beta]);
   const crop = useMemo(() => ({ zoom: settings.cameraZoom, cx: settings.cropX, cy: settings.cropY }), [settings.cameraZoom, settings.cropX, settings.cropY]);
-  const cv = useGestureControl({ enabled: cvOn, actions, video: videoRef, overlay: overlayRef, cursor: cursorRef, viewport: viewportRef, smoothing, crop });
+  const cv = useGestureControl({ enabled: cvOn, actions, video: videoRef, overlay: overlayRef, cursor: cursorRef, viewport: viewportRef, smoothing, swipeSensitivity: settings.swipeSensitivity ?? 1, crop });
   useEffect(() => {
     if (cv.state === 'error') { toast(cv.error ?? 'Lỗi camera', 4000); setCvOn(false); }
   }, [cv.state, cv.error, toast]);

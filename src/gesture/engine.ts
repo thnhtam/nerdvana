@@ -15,11 +15,20 @@ export const DEFAULTS = {
   vOpen: 0.42,            // khoảng cách đầu trỏ–đầu giữa / cỡ tay: trên = dang chữ V
   vClose: 0.28,           // dưới = đã khép
   clickMaxMs: 250,
-  swipeWindowMs: 180,
-  swipeMinDist: 0.12,
-  swipeMinSpeed: 0.7,
-  swipeCooldownMs: 600,
-  swipeRearmSpeed: 0.25,
+  // Vuốt lật trang. Mọi khoảng cách tính theo "cỡ tay" (cổ tay → gốc ngón giữa, ~9–10 cm ngoài đời),
+  // nên ngồi gần hay xa camera đều như nhau. Một cú vuốt tự nhiên đi ~15–30 cm trong 0,2–0,5 giây.
+  swipeStartSpeed: 2.0,   // tay đi nhanh hơn mức này (cỡ tay/giây) thì bắt đầu tính một cú vuốt
+  swipeEndSpeed: 0.8,     // chậm lại dưới mức này = cú vuốt kết thúc
+  swipeMinDist: 1.3,      // quãng đi tối thiểu (~12 cm)
+  swipeMinPeak: 2.8,      // tốc độ đỉnh tối thiểu (~25 cm/s)
+  swipeMaxMs: 900,        // vuốt lâu hơn thì coi như đang di tay bình thường
+  swipeStraight: 1.1,     // ngang phải lớn hơn dọc ít nhất chừng này lần (cho phép vuốt hơi vòng cung)
+  swipeOkRatio: 0.5,      // ít nhất nửa số khung hình trong cú vuốt thấy bàn tay mở (vuốt nhanh hay bị mờ)
+  swipeSameDirMs: 350,    // vuốt liên tiếp cùng chiều: cách nhau tối thiểu
+  swipeReturnMs: 900,     // sau khi vuốt, động tác đưa tay về (ngược chiều) trong khoảng này bị bỏ qua...
+  swipeReturnStillMs: 150,// ...trừ khi tay đã dừng lại chừng này
+  swipeDropMs: 250,       // mất dấu tay ngắn (do nhòe khi vuốt nhanh) vẫn giữ cú vuốt
+  swipeSensitivity: 1,    // >1 dễ nhận hơn, <1 khó hơn (chỉnh trong Cài đặt)
   zoomExponent: 1.7,      // k trong s = s0 × (d/d0)^k
   zoomDeadzone: 0.05,     // ±5%: tay run không gây zoom
   handsTogether: 2.2,     // khoảng cách hai cổ tay (tính bằng cỡ tay) dưới mức này = hai tay gần nhau
@@ -70,6 +79,16 @@ export function zoomFactor(ratio: number, dead = DEFAULTS.zoomDeadzone, k = DEFA
   return Math.pow(r, k);
 }
 
+interface Stroke { t0: number; x0: number; y0: number; dir: number; peak: number; n: number; okN: number; x: number; y: number; t: number; fired: boolean; trace: number[][] }
+export interface SwipeView { trail: { x: number; y: number; t: number; ok: boolean }[]; progress: number; fired: boolean }
+function newSwipeState() {
+  return {
+    size: 0, samples: [] as { t: number; x: number; y: number }[], trail: [] as SwipeView['trail'],
+    stroke: null as Stroke | null, last: null as { t: number; dir: number } | null,
+    stillSince: null as number | null, stillAfterFire: true, lostSince: null as number | null,
+  };
+}
+
 type Listener<K extends keyof GestureEvents> = (d: GestureEvents[K]) => void;
 
 export class GestureEngine {
@@ -83,10 +102,8 @@ export class GestureEngine {
   private candidate: Pose = 'none';
   private candidateSince = 0;
   private vArmed = false;
-  private swipeHist: { t: number; x: number; y: number }[] = [];
-  private swipeArmed = true;
-  private swipeCooldownUntil = 0;
-  private stillSince: number | null = null;
+  private sw = newSwipeState();
+  private lastAspect = 4 / 3;
   private zoom: { d0: number; d: number; factor: number } | null = null;
   private lastWrist: Point | null = null;
   private twoSince: number | null = null;
@@ -106,6 +123,8 @@ export class GestureEngine {
     (this.listeners[evt] as Listener<K>[] | undefined)?.forEach(fn => fn(d));
   }
 
+  setSwipeSensitivity(k: number) { this.cfg.swipeSensitivity = Math.min(2, Math.max(0.5, k)); }
+
   setSmoothing(minCutoff: number, beta: number) {
     for (const f of [this.fx, this.fy]) { f.minCutoff = minCutoff; f.beta = beta; }
   }
@@ -113,7 +132,7 @@ export class GestureEngine {
   reset() {
     this.endZoom(); this.releasePress(0, false);
     this.mode = 'none'; this.candidate = 'none'; this.cursor = null; this.vArmed = false;
-    this.swipeHist = []; this.swipeArmed = true; this.swipeCooldownUntil = 0; this.stillSince = null;
+    this.sw = newSwipeState();
     this.lastWrist = null; this.twoSince = null;
     this.hands2 = { lastTogether: 0, lastApart: 0, togetherSince: null, cooldownUntil: 0 };
     this.fx.reset(); this.fy.reset();
@@ -145,9 +164,11 @@ export class GestureEngine {
       // Tay ra khỏi khung hình: nhả mọi thao tác đang giữ, không để kẹt ở trạng thái kéo.
       if (this.mode !== 'none') { this.releasePress(tMs, false); this.endZoom(); this.setMode('none'); }
       this.candidate = 'none';
-      this.fx.reset(); this.fy.reset(); this.swipeHist = [];
-      return { mode: 'none', cursor: this.cursor, vArmed: false, press: null, zoomFactor: null };
+      this.fx.reset(); this.fy.reset();
+      this.swipeLost(tMs);
+      return { mode: 'none', cursor: this.cursor, vArmed: false, press: null, zoomFactor: null, swipe: this.swipeView() };
     }
+    this.lastAspect = aspect;
     const f = features(landmarks, aspect, cfg, this.mode === 'L' ? cfg.thumbExtOut : cfg.thumbExtIn);
     const raw = classifyPose(f);
 
@@ -173,13 +194,15 @@ export class GestureEngine {
 
     // 3) Click / kéo bằng chữ V.
     if (this.mode === 'two' || this.mode === 'click') this.updateV(f, tMs); else this.vArmed = false;
-    // 4) Vuốt bằng bàn tay mở.
-    if (this.mode === 'open') this.updateSwipe(f, tMs); else { this.swipeHist = []; this.swipeArmed = true; }
+    // 4) Vuốt bằng bàn tay mở. Không đợi "chế độ vuốt": nhận ngay từ khung đầu tiên thấy tay mở,
+    //    vì người ta thường vừa mở tay vừa vuốt.
+    if (this.mode === 'click' || this.mode === 'L' || this.press) this.swipeCancel(tMs);
+    else this.updateSwipe(f, tMs, aspect);
     // 5) Zoom bằng chữ L.
     // Trong lúc chờ thoát (tư thế đã đổi nhưng chưa đủ lâu) thì giữ nguyên mức zoom.
     if (this.mode === 'L' && raw === 'L') this.updateZoom(f);
 
-    return { mode: this.mode, pose: raw, f, cursor: this.cursor, vArmed: this.vArmed, press: this.press, zoomFactor: this.zoom?.factor ?? null };
+    return { mode: this.mode, pose: raw, f, cursor: this.cursor, vArmed: this.vArmed, press: this.press, zoomFactor: this.zoom?.factor ?? null, swipe: this.swipeView() };
   }
 
   /** Chọn tay chính: tay gần vị trí cổ tay của khung trước nhất, để con trỏ không nhảy khi thứ tự tay đổi. */
@@ -243,28 +266,124 @@ export class GestureEngine {
     if (this.mode === 'click') this.setMode('two');
   }
 
-  private updateSwipe(f: Features, tMs: number) {
-    const cfg = this.cfg;
-    this.swipeHist.push({ t: tMs, x: 1 - f.palm.x, y: f.palm.y });   // lật gương
-    while (this.swipeHist.length && tMs - this.swipeHist[0].t > cfg.swipeWindowMs) this.swipeHist.shift();
-    if (this.swipeHist.length < 3) return;
-    const a = this.swipeHist[0], b = this.swipeHist[this.swipeHist.length - 1];
-    const dt = Math.max(1, b.t - a.t) / 1000;
-    const dx = b.x - a.x, dy = b.y - a.y, speed = Math.hypot(dx, dy) / dt;
+  // ---------- Vuốt ----------
+  // Ghi lại từng "cú vuốt": bắt đầu khi tay đi nhanh, kết thúc khi tay chậm lại / đổi chiều / mất dấu.
+  // Lật trang ngay khi cú vuốt đạt đủ quãng + tốc độ (không đợi tay dừng) để phản hồi nhanh.
+  private updateSwipe(f: Features, tMs: number, aspect: number) {
+    const cfg = this.cfg, sw = this.sw;
+    const ext = f.ext, fingers = +ext.index + +ext.middle + +ext.ring + +ext.pinky;
+    const ok = fingers >= 3;                                          // bàn tay mở (cho phép 1 ngón bị nhận nhầm)
+    sw.size = sw.size ? sw.size * 0.8 + f.size * 0.2 : f.size;
+    const x = (1 - f.palm.x) * aspect, y = f.palm.y;                  // lật gương; cùng thang đo x/y
+    // vừa thấy lại tay sau khi mất dấu giữa cú vuốt: nối tiếp từ vị trí cuối của cú vuốt
+    if (!sw.samples.length && sw.stroke) sw.samples.push({ t: sw.stroke.t, x: sw.stroke.x, y: sw.stroke.y });
+    sw.samples.push({ t: tMs, x, y });
+    while (sw.samples.length > 2 && tMs - sw.samples[0].t > 120) sw.samples.shift();
+    sw.trail.push({ x: f.palm.x, y: f.palm.y, t: tMs, ok });
+    while (sw.trail.length && tMs - sw.trail[0].t > 1200) sw.trail.shift();
+    sw.lostSince = null;
 
-    if (speed < cfg.swipeRearmSpeed) {                               // đứng yên một lúc -> nạp lại
-      this.stillSince ??= tMs;
-      if (tMs - this.stillSince > 120) this.swipeArmed = true;
-    } else this.stillSince = null;
+    // vận tốc ngang trong ~80 ms gần nhất, theo cỡ tay / giây
+    const a = sw.samples.find(s => tMs - s.t <= 80 && s.t < tMs) ?? sw.samples[0];
+    const dt = (tMs - a.t) / 1000;
+    const vx = dt > 0 ? (x - a.x) / dt / sw.size : 0;
+    const speed = Math.abs(vx);
 
-    if (!this.swipeArmed || tMs < this.swipeCooldownUntil) return;
-    if (Math.abs(dx) > cfg.swipeMinDist && Math.abs(dx) / dt > cfg.swipeMinSpeed && Math.abs(dx) > 1.5 * Math.abs(dy)) {
-      const dir = dx < 0 ? 'left' : 'right';
-      this.emit('swipe', { dir, action: dir === 'left' ? 'next' : 'prev' });   // sang trái = trang sau
-      this.swipeArmed = false; this.stillSince = null;
-      this.swipeCooldownUntil = tMs + cfg.swipeCooldownMs;
-      this.swipeHist = [];
+    if (speed < cfg.swipeEndSpeed) sw.stillSince ??= tMs; else sw.stillSince = null;
+    if (sw.stillSince !== null && tMs - sw.stillSince >= cfg.swipeReturnStillMs) sw.stillAfterFire = true;
+
+    const st = sw.stroke;
+    if (!st) {
+      if (speed >= cfg.swipeStartSpeed && ok) {
+        sw.stroke = { t0: a.t, x0: a.x, y0: a.y, dir: vx < 0 ? -1 : 1, peak: speed, n: 1, okN: ok ? 1 : 0, x, y, t: tMs, fired: false, trace: [[a.x, a.y], [x, y]] };
+      }
+      return;
     }
+    const reversed = Math.sign(vx) === -st.dir && speed > cfg.swipeEndSpeed;
+    if (reversed || speed < cfg.swipeEndSpeed) { this.endStroke(tMs, reversed ? 'reverse' : 'stop'); if (reversed && speed >= cfg.swipeStartSpeed) this.updateSwipeRestart(vx, a, x, y, tMs, ok); return; }
+    st.peak = Math.max(st.peak, speed); st.n++; if (ok) st.okN++;
+    st.x = x; st.y = y; st.t = tMs;
+    if (st.trace.length < 40) st.trace.push([x, y]);
+    if (!st.fired) this.tryFire(tMs, false);
+  }
+
+  private updateSwipeRestart(vx: number, a: { t: number; x: number; y: number }, x: number, y: number, tMs: number, ok: boolean) {
+    this.sw.stroke = { t0: a.t, x0: a.x, y0: a.y, dir: vx < 0 ? -1 : 1, peak: Math.abs(vx), n: 1, okN: ok ? 1 : 0, x, y, t: tMs, fired: false, trace: [[a.x, a.y], [x, y]] };
+  }
+
+  /** Kiểm tra cú vuốt đang diễn ra; atEnd = cú vuốt đã kết thúc (để ghi lý do nếu không đạt). */
+  private tryFire(tMs: number, exitedFrame: boolean): string | null {
+    const cfg = this.cfg, sw = this.sw, st = sw.stroke!;
+    const k = cfg.swipeSensitivity;
+    const dx = (st.x - st.x0) * st.dir / sw.size, dy = Math.abs(st.y - st.y0) / sw.size;
+    const dur = st.t - st.t0;
+    const minDist = cfg.swipeMinDist / k * (exitedFrame ? 0.6 : 1);
+    let reason: string | null = null;
+    if (st.okN / st.n < cfg.swipeOkRatio) reason = 'pose';
+    else if (dx < minDist) reason = 'short';
+    else if (st.peak < cfg.swipeMinPeak / k) reason = 'slow';
+    else if (dx < cfg.swipeStraight * dy) reason = 'diagonal';
+    else if (dur > cfg.swipeMaxMs) reason = 'long';
+    else if (sw.last) {
+      const since = tMs - sw.last.t;
+      if (st.dir === sw.last.dir && since < cfg.swipeSameDirMs) reason = 'cooldown';
+      else if (st.dir !== sw.last.dir && since < cfg.swipeReturnMs && !sw.stillAfterFire) reason = 'return';
+    }
+    if (reason) return reason;
+    st.fired = true;
+    sw.last = { t: tMs, dir: st.dir }; sw.stillAfterFire = false;
+    const dir = st.dir < 0 ? 'left' : 'right';
+    this.emit('swipe', { dir, action: dir === 'left' ? 'next' : 'prev' });   // sang trái = trang sau
+    this.logStroke(tMs, true, exitedFrame ? 'exit' : 'ok');
+    return null;
+  }
+
+  private endStroke(tMs: number, why: 'stop' | 'reverse' | 'lost' | 'cancel') {
+    const sw = this.sw, st = sw.stroke;
+    if (!st) return;
+    if (!st.fired && why !== 'cancel') {
+      const reason = this.tryFire(tMs, false);
+      if (reason) this.logStroke(tMs, false, reason);
+    }
+    sw.stroke = null;
+  }
+
+  /** Mất dấu tay: thường do nhòe khi vuốt nhanh, hoặc tay vuốt ra khỏi khung hình. */
+  private swipeLost(tMs: number) {
+    const sw = this.sw, cfg = this.cfg;
+    sw.samples = [];
+    sw.lostSince ??= tMs;
+    const st = sw.stroke;
+    if (!st) return;
+    if (!st.fired) {
+      // tay vừa vuốt ra mép khung hình theo hướng đang đi: chấp nhận quãng ngắn hơn
+      const edgeX = st.x / (this.lastAspect || 1);
+      const towardEdge = st.dir < 0 ? edgeX < 0.15 : edgeX > 0.85;
+      if (towardEdge) { if (!this.tryFire(tMs, true)) { sw.stroke = null; return; } }
+    }
+    if (tMs - sw.lostSince > cfg.swipeDropMs) this.endStroke(tMs, 'lost');
+  }
+
+  private swipeCancel(tMs: number) {
+    if (this.sw.stroke) this.endStroke(tMs, 'cancel');
+    this.sw.samples = [];
+  }
+
+  private logStroke(tMs: number, accepted: boolean, reason: string) {
+    const sw = this.sw, st = sw.stroke!;
+    this.emit('swipeAttempt', {
+      t: Math.round(tMs), accepted, reason, dir: st.dir < 0 ? 'left' : 'right',
+      dist: +(((st.x - st.x0) * st.dir) / sw.size).toFixed(2), vert: +(Math.abs(st.y - st.y0) / sw.size).toFixed(2),
+      peak: +st.peak.toFixed(2), ms: Math.round(st.t - st.t0), okRatio: +(st.okN / st.n).toFixed(2), frames: st.n,
+      handSize: +sw.size.toFixed(3),
+      trace: st.trace.map(([x, y]) => [+((x - st.x0) / sw.size).toFixed(2), +((y - st.y0) / sw.size).toFixed(2)]),
+    });
+  }
+
+  private swipeView(): SwipeView {
+    const sw = this.sw, st = sw.stroke;
+    const progress = st && sw.size ? Math.max(0, ((st.x - st.x0) * st.dir) / sw.size / (this.cfg.swipeMinDist / this.cfg.swipeSensitivity)) * st.dir : 0;
+    return { trail: sw.trail, progress, fired: !!st?.fired };
   }
 
   private updateZoom(f: Features) {

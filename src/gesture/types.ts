@@ -15,11 +15,20 @@ export interface GestureEvents {
   dragEnd: Point;
   release: Record<string, never>;
   swipe: { dir: 'left' | 'right'; action: 'next' | 'prev' };
+  swipeAttempt: SwipeAttempt;        // mỗi cú vuốt (được nhận hay bị bỏ qua), để xem lý do và ghi log
   zoomStart: Point;                   // tâm zoom = vị trí con trỏ lúc vào chữ L
   zoom: { factor: number };           // hệ số so với mức zoom lúc vào chữ L
   zoomEnd: Record<string, never>;
   handsApart: { d: number };       // hai bàn tay mở tách ra (mở sách)
   handsTogether: { d: number };    // hai bàn tay mở đưa lại gần (đóng sách)
+}
+
+/** Một cú vuốt. Đơn vị khoảng cách: cỡ tay; tốc độ: cỡ tay/giây. */
+export interface SwipeAttempt {
+  t: number; accepted: boolean;
+  reason: string;            // ok | exit | short | slow | diagonal | long | pose | cooldown | return
+  dir: 'left' | 'right'; dist: number; vert: number; peak: number; ms: number; okRatio: number; frames: number;
+  handSize: number; trace: number[][];
 }
 
 export interface Features {
@@ -41,6 +50,7 @@ export interface FrameState {
   press: { t: number; x: number; y: number; dragging: boolean } | null;
   zoomFactor: number | null;
   handsDist?: number;   // khoảng cách hai cổ tay / cỡ tay, khi đang dùng hai tay
+  swipe?: { trail: { x: number; y: number; t: number; ok: boolean }[]; progress: number; fired: boolean };
 }
 
 export const MODE_LABEL: Record<Mode, string> = {

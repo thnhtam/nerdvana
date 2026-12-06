@@ -1,6 +1,7 @@
 import { useRef, useState, type RefObject } from 'react';
 import { X, ZoomIn, ZoomOut, Crosshair, GripHorizontal } from 'lucide-react';
 import { MODE_LABEL } from '../../gesture/types';
+import SwipeTrainer from './SwipeTrainer';
 import type { GestureStatus } from '../../hooks/useGestureControl';
 import type { Corner, Settings } from '../../database/db';
 
@@ -18,7 +19,7 @@ const GESTURES: [string, string][] = [
   ['☝️ Chỉ ngón trỏ', 'Di chuyển con trỏ (theo gốc ngón trỏ). Đưa con trỏ ra mép khung đọc khi đang zoom để cuộn.'],
   ['✌️ Dang chữ V rồi khép nhanh', 'Click: bấm nút, hoặc mép trang để lật.'],
   ['🤏 Chữ L (ngón cái + ngón trỏ), giữ 0,3 giây', 'Xòe hai ngón ra để phóng to, chụm lại để thu nhỏ, quanh vị trí con trỏ. Muốn phóng to tiếp: gập ngón cái, đưa tay về, rồi làm chữ L lần nữa.'],
-  ['🖐️ Bàn tay mở, vuốt ngang', 'Sang trái = trang sau, sang phải = trang trước. Dừng tay một chút giữa hai lần vuốt. Tắt khi đang zoom.'],
+  ['🖐️ Bàn tay mở, vuốt ngang', 'Sang trái = trang sau, sang phải = trang trước. Vuốt dứt khoát khoảng một gang tay; đưa tay về thoải mái, không bị lật ngược. Vuốt mãi không ăn? Mở ⚙ Cài đặt → Chế độ thử vuốt để xem lý do. Tắt khi đang zoom.'],
   ['✌️ Khép chữ V, giữ rồi kéo trên chữ', 'Chọn văn bản, bám theo từng từ. Mở hai ngón ra là tô highlight bằng màu đang chọn.'],
   ['🙌 Hai bàn tay mở: tách ra / chụm lại', 'Tách ra khi đang ở bìa = mở sách. Chụm lại và giữ một chút = gập sách về bìa.'],
 ];
@@ -116,7 +117,7 @@ export default function CameraPanel({ cvOn, status, settings, panel, videoRef, o
       )}
 
       {panel === 'settings' && (
-        <aside className={`fixed ${sidePanel} top-16 z-40 w-80 rounded-xl bg-panel p-4 shadow-2xl`}>
+        <aside className={`fixed ${sidePanel} top-16 z-40 max-h-[calc(100vh-5rem)] w-80 overflow-auto rounded-xl bg-panel p-4 shadow-2xl`} data-testid="settings-panel">
           <div className="mb-3 flex items-center justify-between">
             <h2 className="text-sm font-semibold">Cài đặt cử chỉ</h2>
             <button aria-label="Đóng" onClick={onClosePanel} className="rounded p-1 hover:bg-white/10"><X size={16} /></button>
@@ -136,6 +137,7 @@ export default function CameraPanel({ cvOn, status, settings, panel, videoRef, o
             Hiện khung camera
           </label>
           <p className="mb-3 text-xs text-muted">Khi tay đang trong khung camera, con trỏ chuột tạm ẩn để chỉ còn con trỏ tay. Di chuột là con trỏ chuột hiện lại ngay.</p>
+          <SwipeTrainer settings={settings} status={status} cvOn={cvOn} onSettings={onSettings} />
           {cvOn && d?.f && (
             <pre className="whitespace-pre-wrap rounded-md bg-bg p-2 font-sans text-xs text-muted">
               {`FPS ${status.fps.toFixed(0)} · tư thế ${d.pose} · chế độ ${d.mode}
