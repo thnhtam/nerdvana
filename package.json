@@ -2,6 +2,13 @@
   "name": "nerdvana",
   "private": true,
   "version": "0.4.2",
+  "description": "Đọc PDF/EPUB như sách thật, điều khiển bằng cử chỉ tay qua webcam (MediaPipe, chạy trong trình duyệt)",
+  "license": "MIT",
+  "homepage": "https://thnhtam.github.io/nerdvana/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/thnhtam/nerdvana.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",

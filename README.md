@@ -1,52 +1,173 @@
-# Nerdvana
+<div align="center">
 
-Ứng dụng web đọc PDF như sách, điều khiển bằng cử chỉ tay qua webcam (MediaPipe chạy ngay trong trình duyệt).
-Dữ liệu lưu trong IndexedDB của trình duyệt; video webcam không rời khỏi máy.
+# 📖 Nerdvana
 
-## Dùng ngay (không cần cài gì)
-Kéo thư mục `dist/` (đã build sẵn) vào https://app.netlify.com/drop.
+**Đọc sách bằng cử chỉ tay · Read books with hand gestures**
 
-## Phát triển (cần Node.js 20+)
+Ứng dụng web đọc PDF và EPUB như một cuốn sách thật: lật trang, phóng to, tô highlight chỉ bằng cử chỉ tay trước webcam.
+Nhận diện tay chạy hoàn toàn trong trình duyệt, không cần cài đặt, không cần máy chủ.
+
+[**▶ Dùng thử ngay**](https://thnhtam.github.io/nerdvana/) · [Tính năng](#tính-năng) · [Cử chỉ](#cử-chỉ-tay) · [Quyền riêng tư](#quyền-riêng-tư-và-bảo-mật)
+
+[![Deploy](https://github.com/thnhtam/nerdvana/actions/workflows/deploy.yml/badge.svg)](https://github.com/thnhtam/nerdvana/actions/workflows/deploy.yml)
+![Version](https://img.shields.io/badge/version-0.4-e8a33d)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+![Nerdvana – phòng đọc hai trang](docs/images/reader.png)
+
+</div>
+
+## Giới thiệu
+
+Nerdvana là một dự án thị giác máy tính (computer vision) làm vì tò mò và để học. Câu hỏi ban đầu rất đơn giản:
+*có thể đọc sách trên máy tính mà không chạm vào chuột không?*
+
+Webcam ghi hình bàn tay, mô hình **MediaPipe Hand Landmarker** tìm 21 điểm mốc trên mỗi bàn tay, rồi một bộ máy
+trạng thái nhỏ biến chuyển động thành thao tác đọc sách: di con trỏ, click, vuốt lật trang, phóng to, chọn chữ.
+Chuột và bàn phím vẫn luôn dùng được song song.
+
+## Tính năng
+
+| | |
+|---|---|
+| 📚 **Giá sách** | Nạp nhiều PDF / EPUB cùng lúc, ảnh bìa tự động, tìm theo tên, sắp xếp, theo dõi tiến độ đọc |
+| 📖 **Phòng đọc** | Chế độ hai trang (bìa nằm bên phải như sách thật) hoặc một trang, lật từng tờ với hiệu ứng 3D |
+| 🔍 **Zoom & di chuyển** | Phóng 100–400% quanh vị trí con trỏ, kéo để di chuyển, tự cuộn khi đưa con trỏ ra mép |
+| 🖍️ **Highlight** | Quét chọn chữ (tự bám theo từ), 4 màu, bấm để xóa |
+| 🔖 **Bookmark & tự lưu** | Nhớ trang đang đọc, mức zoom, highlight cho từng cuốn |
+| ✋ **Cử chỉ tay** | Con trỏ, click, vuốt lật trang, zoom, chọn chữ, mở / gập sách bằng hai tay |
+| 🎥 **Đọc từ xa** | Camera 720p kèm zoom số 1–4× và chọn vùng nhận diện, để ngồi xa màn hình vẫn điều khiển được |
+| ✨ **Cá nhân hóa** | Con trỏ emoji, vệt sáng lấp lánh, khung camera đặt ở góc tùy chọn |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/shelf.png" alt="Giá sách"><p align="center"><sub>Giá sách</sub></p></td>
+<td width="50%"><img src="docs/images/flip.png" alt="Lật trang 3D"><p align="center"><sub>Lật trang có hiệu ứng 3D</sub></p></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/images/gestures.png" alt="Điều khiển bằng cử chỉ tay"><p align="center"><sub>Bật cử chỉ: con trỏ tay (vòng tròn) và khung camera với các điểm mốc bàn tay. Ảnh camera được làm mờ trong ảnh minh họa.</sub></p></td>
+</tr>
+</table>
+
+## Bắt đầu
+
+1. Mở **https://thnhtam.github.io/nerdvana/** bằng Chrome, Edge hoặc Firefox trên máy tính.
+2. Bấm **Thêm sách mẫu** để có sách hướng dẫn, hoặc **Thêm PDF / EPUB** để mở sách của bạn.
+3. Mở sách, bấm **Bật cử chỉ** và cho phép dùng camera.
+4. Bấm nút **?** trên thanh công cụ để xem nhanh các cử chỉ.
+
+> Mẹo: ngồi chỗ đủ sáng. Nếu ngồi xa, tăng zoom ở khung camera rồi kéo khung vàng tới chỗ tay bạn.
+
+## Cử chỉ tay
+
+| Cử chỉ | Tác dụng |
+|---|---|
+| ☝️ Chỉ ngón trỏ | Di chuyển con trỏ |
+| ✌️ Dang chữ V rồi khép nhanh | Click: bấm nút, hoặc bấm mép trang để lật |
+| ✌️ Khép chữ V, giữ rồi kéo trên chữ | Chọn chữ; mở hai ngón ra để tô highlight |
+| 🤏 Chữ L (ngón cái + ngón trỏ), giữ 0,3 giây | Xòe ra để phóng to, chụm lại để thu nhỏ |
+| 🖐️ Bàn tay mở, vuốt ngang | Sang trái: trang sau · sang phải: trang trước |
+| 🙌 Hai bàn tay mở, tách ra / chụm lại | Mở sách từ bìa / gập sách về bìa |
+
+<details>
+<summary><b>Phím tắt</b></summary>
+
+| Phím | Tác dụng |
+|---|---|
+| `←` `→` | Lật trang (khi đang zoom: di chuyển trang, kể cả `↑` `↓`) |
+| `PageUp` `PageDown` | Lật trang |
+| `Ctrl` + lăn chuột · `+` `−` | Phóng to / thu nhỏ |
+| `0` | Về 100% |
+| `Space` + kéo · nút chuột giữa | Di chuyển trang khi đang zoom |
+| `Home` | Về bìa |
+| `B` | Thêm / bỏ bookmark |
+| `Esc` | Đóng bảng đang mở |
+
+</details>
+
+## Cách hoạt động
+
+```
+Webcam ─▶ MediaPipe Hand Landmarker (WASM, trong trình duyệt)
+            │ 21 điểm mốc / bàn tay
+            ▼
+        Gesture engine ── chuẩn hóa theo cỡ bàn tay, lọc One Euro,
+            │             phân loại tư thế, máy trạng thái có trễ (hysteresis)
+            ▼
+        Sự kiện: cursor · click · drag · swipe · zoom · handsApart/Together
+            ▼
+        Phòng đọc: lật trang, zoom quanh con trỏ, chọn chữ, highlight
+```
+
+- **Con trỏ** lấy theo gốc ngón trỏ (ổn định hơn đầu ngón), lật gương, dùng 75% giữa khung hình để không phải với tay ra mép.
+- **Bộ lọc One Euro** giữ con trỏ đứng yên khi tay run nhẹ nhưng vẫn bám kịp khi di nhanh.
+- **Mọi ngưỡng tính theo cỡ bàn tay**, nên ngồi gần hay xa camera đều nhận diện như nhau.
+- **Highlight** lưu theo tỉ lệ trang, nên đúng vị trí ở mọi mức zoom.
+
+## Công nghệ
+
+| Phần | Thư viện |
+|---|---|
+| Giao diện | [React 19](https://react.dev), [TypeScript](https://www.typescriptlang.org), [Tailwind CSS 4](https://tailwindcss.com), [Vite](https://vite.dev) |
+| Nhận diện tay | [MediaPipe Tasks Vision](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker) (WASM + mô hình đóng gói sẵn) |
+| PDF | [PDF.js](https://mozilla.github.io/pdf.js/) |
+| EPUB | Tự viết: giải nén bằng [fflate](https://github.com/101arrowz/fflate), lọc HTML, chia trang bằng CSS nhiều cột |
+| Lưu trữ | IndexedDB qua [Dexie](https://dexie.org) |
+| Kiểm thử | [Vitest](https://vitest.dev) |
+| Triển khai | GitHub Actions → GitHub Pages |
+
+## Chạy trên máy
+
+Cần [Node.js](https://nodejs.org) 22 trở lên (hoặc 20.19+).
+
 ```bash
+git clone https://github.com/thnhtam/nerdvana.git
+cd nerdvana
 npm install
-npm run dev      # chạy thử tại http://localhost:5173
-npm test         # test lớp cử chỉ và toán zoom/pan
+npm run dev      # mở http://localhost:5173
+npm test         # kiểm thử bộ nhận diện cử chỉ, toán zoom/pan, bố cục trang
 npm run build    # tạo thư mục dist/ để đưa lên mạng
 ```
 
-## Cấu trúc
+Mỗi lần đẩy code lên nhánh `main`, GitHub Actions tự chạy test, build và cập nhật trang web.
+
+<details>
+<summary><b>Cấu trúc thư mục</b></summary>
+
 ```
-src/gesture/      Lớp nhận diện cử chỉ: One Euro Filter, phân loại tư thế, máy trạng thái (không phụ thuộc giao diện)
+src/gesture/      Bộ nhận diện cử chỉ: lọc One Euro, phân loại tư thế, máy trạng thái (không phụ thuộc giao diện)
 src/vision/       Camera + MediaPipe Hand Landmarker (chỉ tải khi bật cử chỉ)
-src/hooks/        useGestureControl: nối cử chỉ với "hành động đọc"
-src/lib/          Toán zoom/pan, bố cục hai trang, điều hướng
-src/services/     PDF.js (mở, render, ảnh bìa, lớp văn bản), thư viện sách
-src/database/     Dexie (books, bookmarks, highlights, settings)
+src/hooks/        useGestureControl: nối cử chỉ với thao tác đọc
+src/lib/          Toán zoom/pan, bố cục hai trang, chọn chữ, tùy chọn giao diện
+src/services/     PDF.js, đọc EPUB, giá sách, bộ đệm ảnh trang
+src/database/     Dexie (books, files, bookmarks, highlights, settings)
 src/components/   shelf/ (giá sách), reader/ (phòng đọc), vision/ (camera, con trỏ ảo), ui/
-public/mediapipe/ wasm + mô hình hand_landmarker.task
-tests/            vitest
+public/mediapipe/ WASM + mô hình hand_landmarker.task
+public/samples/   Sách hướng dẫn mẫu (PDF + EPUB)
+tests/            Vitest
 ```
 
-## Đã có (v0.4)
-- Giá sách: nạp nhiều PDF, ảnh bìa, tìm, sắp xếp, xóa kèm dữ liệu, nhãn PDF scan.
-- Phòng đọc: hai trang (bìa nằm nửa phải như sách thật) hoặc một trang; lật từng tờ có hiệu ứng 3D
-  (lớp hoạt ảnh dùng ảnh trang trong bộ đệm, xong thì trả về lớp đọc); render sẵn trang lân cận.
-- Zoom 100–400% quanh con trỏ (Ctrl+lăn, +/−, chữ L); pan bằng kéo chỗ trống / Space+kéo / chuột giữa, phím, con trỏ ảo chạm mép.
-- Highlight: chọn chữ bằng chuột hoặc kéo chữ V, bám theo từ, 4 màu, bấm vào để xóa; lưu theo tỉ lệ trang.
-- Bookmark, tự lưu trang/zoom/highlight.
-- Cử chỉ: con trỏ, click chữ V, kéo chữ V để highlight, vuốt lật trang, zoom chữ L, hai tay tách/chụm để mở/gập sách.
-- Camera 720p + zoom số (1–4×) và kéo chọn vùng nhận diện để dùng được ở xa; khung xem cỡ S/M/L.
-
-- v0.4: đọc EPUB (giải nén bằng fflate, làm sạch HTML, chia trang cố định bằng CSS nhiều cột, highlight/lật trang như PDF);
-  tệp gốc tách sang bảng `files` (DB v2, có nâng cấp từ v1); nạp tệp không bao giờ kẹt và báo lỗi rõ; con trỏ emoji; vệt sáng lấp lánh.
-
-## Chưa có
-Màn hình hiệu chỉnh lần đầu, chọn tay thuận, bộ kiểm thử thủ công theo AC01–AC16.
+</details>
 
 ## Quyền riêng tư và bảo mật
 
-- Toàn bộ chạy trong trình duyệt. Video camera được xử lý ngay trên máy (MediaPipe), không gửi đi đâu.
-- Sách, bookmark, highlight lưu trong IndexedDB của trình duyệt từng người; người khác mở cùng link không thấy được.
-- Không có máy chủ, tài khoản, khóa API hay theo dõi người dùng. Mô hình nhận diện tay và thư viện được đóng gói sẵn trong trang, không tải từ CDN.
-- EPUB được lọc theo danh sách thẻ cho phép (bỏ script, sự kiện on*, liên kết, iframe, style, ảnh ngoài). PDF hiển thị bằng PDF.js, không chạy JavaScript hay form XFA trong PDF.
-- Bản build có Content-Security-Policy: chỉ chạy mã của chính trang và không kết nối tới máy chủ khác.
+- 🔒 **Video không rời khỏi máy.** Camera được xử lý ngay trong trình duyệt; không có hình ảnh nào được gửi đi.
+- 💾 **Sách là của riêng bạn.** Sách, bookmark và highlight lưu trong trình duyệt của từng người (IndexedDB). Người khác mở cùng link không thấy được.
+- 🚫 **Không máy chủ, không tài khoản, không theo dõi.** Mọi thư viện và mô hình được đóng gói cùng trang, không tải từ CDN.
+- 🧹 **Lọc nội dung sách.** EPUB chỉ giữ các thẻ an toàn (bỏ script, sự kiện, iframe, liên kết, ảnh ngoài). PDF không chạy JavaScript hay form XFA.
+- 🛡️ **Content Security Policy.** Trang chỉ chạy mã của chính nó và không được kết nối tới máy chủ khác.
+
+## Lộ trình
+
+- [x] Giá sách, phòng đọc hai trang / một trang, lật trang 3D
+- [x] Zoom quanh con trỏ, highlight, bookmark, tự lưu
+- [x] Bộ cử chỉ: con trỏ, click, vuốt, zoom, chọn chữ, mở / gập sách bằng hai tay
+- [x] Nhận diện từ xa (zoom số + chọn vùng), hỗ trợ EPUB
+- [ ] Màn hình hiệu chỉnh lần đầu
+- [ ] Chọn tay thuận
+- [ ] Bộ kiểm thử thủ công đầy đủ cho cử chỉ
+
+## Giấy phép
+
+Mã nguồn phát hành theo [giấy phép MIT](LICENSE).
+Các thư viện đi kèm giữ giấy phép riêng: MediaPipe, PDF.js và Dexie theo Apache License 2.0; React và fflate theo MIT; Lucide theo ISC.
