@@ -346,3 +346,54 @@ test('hai tay chụm lại nhưng tư thế nhận chập chờn vẫn gập đ�
   run(0.6, 400); for (let g = 0.6; g >= 0.18; g -= 0.06) run(g, 33); run(0.18, 300);
   expect(n).toBe(1);
 });
+
+// ----- Con trỏ tương đối (như touchpad): nhấc tay rồi đặt lại, con trỏ đi tiếp từ chỗ cũ -----
+describe('con trỏ tương đối', () => {
+  const steps = (e: GestureEngine, t0: number, from: [number, number], to: [number, number], n: number, fn = POSES.point) => {
+    let t = t0;
+    for (let i = 0; i <= n; i++) { t += 33; const u = i / n; e.update(fn({ cx: from[0] + (to[0] - from[0]) * u, cy: from[1] + (to[1] - from[1]) * u }), t, ASPECT); }
+    return t;
+  };
+  test('hạ tay ra khỏi khung rồi đưa lên lại: con trỏ không nhảy, đi tiếp từ chỗ cũ', () => {
+    const e = new GestureEngine(); let t = 0;
+    t = steps(e, t, [0.5, 0.6], [0.5, 0.6], 20);                 // giữ tay để vào chế độ trỏ
+    t = steps(e, t, [0.5, 0.6], [0.5, 0.5], 30);                // đưa tay lên chậm: con trỏ đi lên
+    const top = { ...e.cursor! };
+    for (let i = 0; i < 10; i++) { t += 33; e.update(null, t, ASPECT); }   // hạ tay khỏi khung
+    t = steps(e, t, [0.5, 0.7], [0.5, 0.7], 12);                 // đặt tay lại thấp hơn nhiều
+    expect(Math.abs(e.cursor!.y - top.y)).toBeLessThan(0.02);
+    t = steps(e, t, [0.5, 0.7], [0.5, 0.6], 30);                 // lần tay tiếp: con trỏ lên cao hơn nữa
+    expect(e.cursor!.y).toBeLessThan(top.y - 0.15);
+  });
+  test('nắm tay rồi dời tay: con trỏ đứng yên (như nhấc ngón khỏi touchpad)', () => {
+    const e = new GestureEngine(); let t = 0;
+    t = steps(e, t, [0.5, 0.5], [0.5, 0.5], 20);
+    const c0 = { ...e.cursor! };
+    t = steps(e, t, [0.5, 0.5], [0.3, 0.8], 20, POSES.fist);
+    t = steps(e, t, [0.3, 0.8], [0.3, 0.8], 15);
+    expect(Math.hypot(e.cursor!.x - c0.x, e.cursor!.y - c0.y)).toBeLessThan(0.03);
+  });
+  test('chạm mép màn hình thì dừng ở mép, quay lại là đi ngay', () => {
+    const e = new GestureEngine(); let t = 0;
+    t = steps(e, t, [0.5, 0.5], [0.5, 0.5], 20);
+    t = steps(e, t, [0.5, 0.5], [0.5, 0.1], 20);                 // đẩy lên quá mép
+    expect(e.cursor!.y).toBe(0);
+    t = steps(e, t, [0.5, 0.1], [0.5, 0.35], 10);
+    expect(e.cursor!.y).toBeGreaterThan(0.05);
+  });
+  test('hạ tay nhanh ra mép dưới khung: con trỏ trả về chỗ trước cú hạ', () => {
+    const e = new GestureEngine(); let t = 0;
+    t = steps(e, t, [0.5, 0.5], [0.5, 0.5], 25);
+    const c0 = { ...e.cursor! };
+    t = steps(e, t, [0.5, 0.5], [0.5, 1.1], 4);                 // vụt xuống
+    t += 33; e.update(null, t, ASPECT);
+    expect(Math.abs(e.cursor!.y - c0.y)).toBeLessThan(0.05);
+  });
+  test('chế độ tuyệt đối vẫn như cũ', () => {
+    const e = new GestureEngine(); e.setCursorMode('absolute', 1); let t = 0;
+    t = steps(e, t, [0.5, 0.5], [0.5, 0.5], 20);
+    for (let i = 0; i < 5; i++) { t += 33; e.update(null, t, ASPECT); }
+    t = steps(e, t, [0.5, 0.75], [0.5, 0.75], 20);
+    expect(e.cursor!.y).toBeGreaterThan(0.6);
+  });
+});

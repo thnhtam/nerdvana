@@ -29,7 +29,11 @@ export const DEFAULTS = {
   swipeReturnMs: 700,     // sau khi vuốt, động tác đưa tay về (ngược chiều) trong khoảng này bị bỏ qua...
   swipeReturnStillMs: 150,// ...trừ khi tay đã dừng lại chừng này
   swipeDropMs: 250,       // mất dấu tay ngắn (do nhòe khi vuốt nhanh) vẫn giữ cú vuốt
-  swipeSensitivity: 1,    // >1 dễ nhận hơn, <1 khó hơn (chỉnh trong Cài đặt)
+  swipeSensitivity: 1,
+  cursorMode: 'relative' as 'relative' | 'absolute',   // tương đối = như touchpad: nhấc tay ra rồi đặt lại, con trỏ đi tiếp từ chỗ cũ
+  cursorSpeed: 1.3,       // hệ số di chuyển ở chế độ tương đối (1 = tay đi hết vùng điều khiển thì con trỏ đi hết màn hình)
+  cursorAccel: 1.2,       // tay di nhanh thì con trỏ đi xa hơn (gia tốc như chuột), tay di chậm thì chính xác
+  cursorRewindMs: 160,    // tay rời khung nhanh: trả con trỏ về vị trí trước cú rời tay    // >1 dễ nhận hơn, <1 khó hơn (chỉnh trong Cài đặt)
   zoomExponent: 1.7,      // k trong s = s0 × (d/d0)^k
   zoomDeadzone: 0.05,     // ±5%: tay run không gây zoom
   handsTogether: 2.6,     // khoảng cách hai cổ tay (tính bằng cỡ tay) dưới mức này = hai tay gần nhau
@@ -113,6 +117,9 @@ export class GestureEngine {
   cfg: GestureConfig;
   mode: Mode = 'none';
   cursor: Point | null = null;
+  /** Chế độ tương đối: vị trí tay (đã làm mượt) ở khung trước; null = vừa "đặt tay xuống", khung tới chỉ neo lại. */
+  private clutch: { x: number; y: number; t: number } | null = null;
+  private trail: { t: number; x: number; y: number; hx: number; hy: number }[] = [];
   press: FrameState['press'] = null;
   private fx: OneEuroFilter;
   private fy: OneEuroFilter;
@@ -141,6 +148,10 @@ export class GestureEngine {
     (this.listeners[evt] as Listener<K>[] | undefined)?.forEach(fn => fn(d));
   }
 
+  setCursorMode(mode: 'relative' | 'absolute', speed: number) {
+    this.cfg.cursorMode = mode; this.cfg.cursorSpeed = Math.min(3, Math.max(0.5, speed)); this.clutch = null;
+  }
+
   setSwipeSensitivity(k: number) { this.cfg.swipeSensitivity = Math.min(2, Math.max(0.5, k)); }
 
   setSmoothing(minCutoff: number, beta: number) {
@@ -149,7 +160,7 @@ export class GestureEngine {
 
   reset() {
     this.endZoom(); this.releasePress(0, false);
-    this.mode = 'none'; this.candidate = 'none'; this.cursor = null; this.vArmed = false;
+    this.mode = 'none'; this.candidate = 'none'; this.cursor = null; this.vArmed = false; this.clutch = null; this.trail = [];
     this.sw = newSwipeState();
     this.lastWrist = null; this.twoSince = null;
     this.hands2 = newHandsState();
@@ -188,6 +199,8 @@ export class GestureEngine {
       if (this.mode !== 'none') { this.releasePress(tMs, false); this.endZoom(); this.setMode('none'); }
       this.candidate = 'none';
       this.fx.reset(); this.fy.reset();
+      if (this.clutch) this.rewindOnExit(tMs);
+      this.clutch = null;
       this.swipeLost(tMs);
       return { mode: 'none', cursor: this.cursor, vArmed: false, press: null, zoomFactor: null, swipe: this.swipeView() };
     }
@@ -212,8 +225,28 @@ export class GestureEngine {
     const t = tMs / 1000;
     const cx = this.fx.filter(clamp((1 - f.pointer.x - m) / r), t);
     const cy = this.fy.filter(clamp((f.pointer.y - m) / r), t);
-    const movesCursor = this.mode === 'point' || this.mode === 'two' || (this.mode === 'click' && !!this.press?.dragging);
-    if (movesCursor) { this.cursor = { x: cx, y: cy }; this.emit('cursor', { ...this.cursor, mode: this.mode }); }
+    // Chỉ di con trỏ khi tư thế hiện tại (chưa cần giữ ổn định) vẫn là tư thế con trỏ: thả lỏng / nắm tay là con trỏ đứng ngay.
+    const pointing = raw === 'point' || raw === 'two' || raw === 'other' && this.mode === 'two';
+    const movesCursor = (pointing && (this.mode === 'point' || this.mode === 'two')) || (this.mode === 'click' && !!this.press?.dragging);
+    if (!movesCursor) this.clutch = null;
+    else if (cfg.cursorMode === 'absolute' || !this.cursor) {
+      this.cursor = { x: cx, y: cy }; this.clutch = { x: cx, y: cy, t: tMs };
+      this.emit('cursor', { ...this.cursor, mode: this.mode });
+    } else if (!this.clutch) {
+      this.clutch = { x: cx, y: cy, t: tMs };                     // tay vừa đặt lại: neo, con trỏ đứng yên chỗ cũ
+    } else {
+      // Tương đối: con trỏ đi theo độ dịch của tay, có gia tốc; chạm mép màn hình thì dừng ở mép (như chuột).
+      const dx = cx - this.clutch.x, dy = cy - this.clutch.y, dt = Math.max(0.008, (tMs - this.clutch.t) / 1000);
+      const v = Math.hypot(dx, dy) / dt;                          // tốc độ tay (vùng điều khiển / giây)
+      const gain = cfg.cursorSpeed * (1 + cfg.cursorAccel * Math.min(1, v / 1.5));
+      this.cursor = { x: clamp(this.cursor.x + dx * gain), y: clamp(this.cursor.y + dy * gain) };
+      this.clutch = { x: cx, y: cy, t: tMs };
+      this.emit('cursor', { ...this.cursor, mode: this.mode });
+    }
+    if (movesCursor && this.cursor) {
+      this.trail.push({ t: tMs, x: this.cursor.x, y: this.cursor.y, hx: f.pointer.x, hy: f.pointer.y });
+      while (this.trail.length && tMs - this.trail[0].t > 400) this.trail.shift();
+    }
 
     // 3) Click / kéo bằng chữ V.
     if (this.mode === 'two' || this.mode === 'click') this.updateV(f, tMs); else this.vArmed = false;
@@ -395,6 +428,23 @@ export class GestureEngine {
     this.emit('swipe', { dir, action: dir === 'left' ? 'next' : 'prev' });   // sang trái = trang sau
     this.logStroke(tMs, true, exitedFrame ? 'exit' : 'ok');
     return null;
+  }
+
+  /**
+   * Tay vụt ra khỏi khung (hạ tay xuống để "nhấc" lại): mấy khung cuối con trỏ đã bị kéo theo cú hạ tay.
+   * Nếu tay di nhanh về phía mép khung trong ~160ms cuối thì trả con trỏ về chỗ trước cú đó.
+   */
+  private rewindOnExit(tMs: number) {
+    const tr = this.trail; this.trail = [];
+    if (this.cfg.cursorMode !== 'relative' || tr.length < 2 || tMs - tr[tr.length - 1].t > 250) return;
+    const last = tr[tr.length - 1];
+    const back = tr.find(p => last.t - p.t <= this.cfg.cursorRewindMs) ?? tr[0];
+    const hd = Math.hypot(last.hx - back.hx, last.hy - back.hy);
+    const nearEdge = Math.min(last.hx, last.hy, 1 - last.hx, 1 - last.hy) < 0.15;
+    if (hd > 0.08 && nearEdge && this.cursor) {
+      this.cursor = { x: back.x, y: back.y };
+      this.emit('cursor', { ...this.cursor, mode: 'none' });
+    }
   }
 
   private endStroke(tMs: number, why: 'stop' | 'reverse' | 'lost' | 'cancel') {

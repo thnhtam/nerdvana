@@ -10,7 +10,7 @@ Nhận diện tay chạy hoàn toàn trong trình duyệt, không cần cài đ�
 [**▶ Dùng thử ngay**](https://thnhtam.github.io/nerdvana/) · [Tính năng](#tính-năng) · [Cử chỉ](#cử-chỉ-tay) · [Quyền riêng tư](#quyền-riêng-tư-và-bảo-mật)
 
 [![Deploy](https://github.com/thnhtam/nerdvana/actions/workflows/deploy.yml/badge.svg)](https://github.com/thnhtam/nerdvana/actions/workflows/deploy.yml)
-![Version](https://img.shields.io/badge/version-0.7.2-e8a33d)
+![Version](https://img.shields.io/badge/version-0.7.3-e8a33d)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ![Nerdvana – phòng đọc hai trang](docs/images/reader.png)
@@ -67,7 +67,7 @@ Chuột và bàn phím vẫn luôn dùng được song song.
 
 | Cử chỉ | Tác dụng |
 |---|---|
-| ☝️ Chỉ ngón trỏ | Di chuyển con trỏ |
+| ☝️ Chỉ ngón trỏ | Di chuyển con trỏ. Như touchpad: nắm tay (hoặc hạ tay khỏi khung) rồi đặt tay lại, con trỏ đi tiếp từ chỗ cũ. Đổi sang kiểu Tuyệt đối trong ⚙ Cài đặt |
 | ✌️ Dang chữ V rồi khép nhanh | Click: bấm nút, hoặc bấm lề trang để lật |
 | ✌️ Khép chữ V, giữ rồi kéo trên chữ | Chọn chữ; mở hai ngón ra để tô highlight |
 | ✌️ Khép chữ V sát dây trang trí rồi kéo | Kéo giãn dây lá thông (vòng sáng hiện chỗ nắm được) |

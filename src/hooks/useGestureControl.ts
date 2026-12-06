@@ -42,13 +42,14 @@ interface Opts {
   viewport: RefObject<HTMLDivElement | null>;
   smoothing: { minCutoff: number; beta: number };
   swipeSensitivity: number;
+  cursorMode: 'relative' | 'absolute'; cursorSpeed: number;
   crop: CropSetting;
 }
 
 const toPx = (p: Point) => ({ x: p.x * innerWidth, y: p.y * innerHeight });
 const CLICKABLE = 'button, select, input, a, [data-gesture-click]';
 
-export function useGestureControl({ enabled, actions, video, overlay, cursor, viewport, smoothing, swipeSensitivity, crop }: Opts): GestureStatus {
+export function useGestureControl({ enabled, actions, video, overlay, cursor, viewport, smoothing, swipeSensitivity, cursorMode, cursorSpeed, crop }: Opts): GestureStatus {
   const cropRef = useRef(crop); cropRef.current = crop;
   const [status, setStatus] = useState<GestureStatus>({ state: 'off', hands: 0, mode: 'none', fps: 0 });
   const engineRef = useRef<GestureEngine>(null as unknown as GestureEngine);
@@ -57,6 +58,7 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
 
   useEffect(() => { engine.setSmoothing(smoothing.minCutoff, smoothing.beta); }, [engine, smoothing.minCutoff, smoothing.beta]);
   useEffect(() => { engine.setSwipeSensitivity(swipeSensitivity); }, [engine, swipeSensitivity]);
+  useEffect(() => { engine.setCursorMode(cursorMode, cursorSpeed); }, [engine, cursorMode, cursorSpeed]);
 
   // Sự kiện cử chỉ -> hành động đọc
   useEffect(() => {

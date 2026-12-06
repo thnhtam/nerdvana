@@ -16,7 +16,7 @@ const Chip = ({ ok, children }: { ok?: boolean; children: React.ReactNode }) => 
 );
 
 const GESTURES: [string, string][] = [
-  ['☝️ Chỉ ngón trỏ', 'Di chuyển con trỏ (theo gốc ngón trỏ). Đưa con trỏ ra mép khung đọc khi đang zoom để cuộn.'],
+  ['☝️ Chỉ ngón trỏ', 'Di chuyển con trỏ (theo gốc ngón trỏ). Như touchpad: nắm tay hoặc hạ tay khỏi khung rồi đặt lại để đưa con trỏ đi tiếp. Đưa con trỏ ra mép khung đọc khi đang zoom để cuộn.'],
   ['✌️ Dang chữ V rồi khép nhanh', 'Click: bấm nút, hoặc mép trang để lật.'],
   ['🤏 Chữ L (ngón cái + ngón trỏ), giữ 0,3 giây', 'Xòe hai ngón ra để phóng to, chụm lại để thu nhỏ, quanh vị trí con trỏ. Muốn phóng to tiếp: gập ngón cái, đưa tay về, rồi làm chữ L lần nữa.'],
   ['🖐️ Bàn tay mở, vuốt ngang', 'Sang trái = trang sau, sang phải = trang trước. Vuốt dứt khoát khoảng một gang tay; đưa tay về thoải mái, không bị lật ngược. Vuốt mãi không ăn? Mở ⚙ Cài đặt → Chế độ thử để xem lý do. Đang zoom vẫn lật được.'],
@@ -122,6 +122,28 @@ export default function CameraPanel({ cvOn, status, settings, panel, videoRef, o
             <h2 className="text-sm font-semibold">Cài đặt cử chỉ</h2>
             <button aria-label="Đóng" onClick={onClosePanel} className="rounded p-1 hover:bg-white/10"><X size={16} /></button>
           </div>
+          <div className="mb-3 text-sm">
+            <div className="mb-1 text-muted">Cách con trỏ đi theo tay</div>
+            <div className="grid grid-cols-2 gap-1 rounded-md bg-bg p-1" role="radiogroup">
+              {([['relative', 'Tương đối'], ['absolute', 'Tuyệt đối']] as const).map(([m, label]) => (
+                <button key={m} role="radio" aria-checked={(settings.cursorMode ?? 'relative') === m} data-testid={`cursor-mode-${m}`}
+                  onClick={() => onSettings({ cursorMode: m })}
+                  className={`rounded px-2 py-1 ${(settings.cursorMode ?? 'relative') === m ? 'bg-accent font-semibold text-bg' : 'hover:bg-white/10'}`}>{label}</button>
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-muted">
+              {(settings.cursorMode ?? 'relative') === 'relative'
+                ? 'Như touchpad: muốn đưa con trỏ đi xa, nắm tay lại (hoặc hạ tay khỏi khung) rồi đặt tay về chỗ cũ, con trỏ đi tiếp từ chỗ nó đang đứng.'
+                : 'Vị trí tay trong khung camera ứng đúng với vị trí trên màn hình. Tay vào lại khung thì con trỏ nhảy tới chỗ tay.'}
+            </p>
+          </div>
+          {(settings.cursorMode ?? 'relative') === 'relative' && (
+            <label className="mb-3 block text-sm text-muted">
+              Tốc độ con trỏ: {(settings.cursorSpeed ?? 1.3).toFixed(1)}× <span className="text-xs">(di tay nhanh thì con trỏ đi xa hơn)</span>
+              <input type="range" min={0.6} max={3} step={0.1} value={settings.cursorSpeed ?? 1.3} className="w-full" data-testid="cursor-speed"
+                onChange={e => onSettings({ cursorSpeed: +e.target.value })} />
+            </label>
+          )}
           <label className="mb-3 block text-sm text-muted">
             Độ mượt con trỏ: {settings.minCutoff.toFixed(1)} <span className="text-xs">(nhỏ = mượt hơn nhưng trễ hơn)</span>
             <input type="range" min={0.1} max={5} step={0.1} value={settings.minCutoff} className="w-full"

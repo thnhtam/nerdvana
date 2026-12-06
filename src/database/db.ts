@@ -44,12 +44,14 @@ export interface Settings {
   pageLayout: 'double' | 'single';
   highlightColor: string;
   swipeSensitivity: number; // độ nhạy vuốt lật trang (1 = mặc định)
+  cursorMode: 'relative' | 'absolute'; // tương đối = như touchpad (nhấc tay đặt lại, con trỏ đi tiếp)
+  cursorSpeed: number;      // tốc độ con trỏ ở chế độ tương đối
 }
 
 export const HIGHLIGHT_COLORS = ['#ffd84d', '#7ee08a', '#7cc7ff', '#ff9ec7'];
 export const DEFAULT_SETTINGS: Settings = {
   key: 'app', minCutoff: 1.0, beta: 10, showCamera: true,
-  cameraZoom: 1, cropX: 0.5, cropY: 0.5, previewSize: 'M', cameraCorner: 'br', pageLayout: 'double', highlightColor: HIGHLIGHT_COLORS[0], swipeSensitivity: 1,
+  cameraZoom: 1, cropX: 0.5, cropY: 0.5, previewSize: 'M', cameraCorner: 'br', pageLayout: 'double', highlightColor: HIGHLIGHT_COLORS[0], swipeSensitivity: 1, cursorMode: 'relative', cursorSpeed: 1.3,
 };
 
 export const db = new Dexie('nerdvana') as Dexie & {
