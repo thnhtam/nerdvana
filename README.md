@@ -10,7 +10,7 @@ Nhận diện tay chạy hoàn toàn trong trình duyệt, không cần cài đ�
 [**▶ Dùng thử ngay**](https://thnhtam.github.io/nerdvana/) · [Tính năng](#tính-năng) · [Cử chỉ](#cử-chỉ-tay) · [Quyền riêng tư](#quyền-riêng-tư-và-bảo-mật)
 
 [![Deploy](https://github.com/thnhtam/nerdvana/actions/workflows/deploy.yml/badge.svg)](https://github.com/thnhtam/nerdvana/actions/workflows/deploy.yml)
-![Version](https://img.shields.io/badge/version-0.7-e8a33d)
+![Version](https://img.shields.io/badge/version-0.7.1-e8a33d)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ![Nerdvana – phòng đọc hai trang](docs/images/reader.png)
