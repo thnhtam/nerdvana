@@ -5,27 +5,33 @@ export interface Prefs { cursorEmoji: string; sparkles: boolean; holiday: boolea
 const DEFAULT: Prefs = { cursorEmoji: '', sparkles: true, holiday: true };
 const KEY = 'nerdvana.prefs';
 
-/** Emoji và điểm "mũi nhọn" (hotspot) trên ảnh 32×32 của con trỏ. */
-export const CURSOR_EMOJIS: { emoji: string; label: string; hot: [number, number] }[] = [
-  { emoji: '', label: 'Mặc định', hot: [0, 0] },
-  { emoji: '👆', label: 'Ngón trỏ', hot: [13, 1] },
-  { emoji: '✨', label: 'Lấp lánh', hot: [16, 16] },
-  { emoji: '🪄', label: 'Đũa phép', hot: [3, 3] },
-  { emoji: '⭐', label: 'Ngôi sao', hot: [16, 16] },
-  { emoji: '🦄', label: 'Kỳ lân', hot: [6, 6] },
-  { emoji: '🔥', label: 'Lửa', hot: [16, 4] },
-  { emoji: '🐱', label: 'Mèo', hot: [16, 16] },
-  { emoji: '🌸', label: 'Hoa', hot: [16, 16] },
-  { emoji: '🚀', label: 'Tên lửa', hot: [4, 4] },
-  { emoji: '🎯', label: 'Hồng tâm', hot: [16, 16] },
-  { emoji: '📖', label: 'Sách', hot: [16, 16] },
+/** Các emoji làm con trỏ. */
+export const CURSOR_EMOJIS: { emoji: string; label: string }[] = [
+  { emoji: '', label: 'Mặc định', },
+  { emoji: '👆', label: 'Ngón trỏ', },
+  { emoji: '✨', label: 'Lấp lánh', },
+  { emoji: '🪄', label: 'Đũa phép', },
+  { emoji: '⭐', label: 'Ngôi sao', },
+  { emoji: '🦄', label: 'Kỳ lân', },
+  { emoji: '🔥', label: 'Lửa', },
+  { emoji: '🐱', label: 'Mèo', },
+  { emoji: '🌸', label: 'Hoa', },
+  { emoji: '🚀', label: 'Tên lửa', },
+  { emoji: '🎯', label: 'Hồng tâm', },
+  { emoji: '📖', label: 'Sách', },
 ];
 
+/**
+ * Con trỏ emoji: hình emoji thì mỗi máy vẽ một kiểu, khó biết đâu là "đầu nhọn". Vì vậy điểm chạm luôn là
+ * mũi tên nhỏ ở góc trên-trái (toạ độ 1,1), emoji nằm lệch xuống dưới-phải như một nhãn dán.
+ */
 export function cursorCss(emoji: string): string {
-  const item = CURSOR_EMOJIS.find(c => c.emoji === emoji);
-  if (!emoji || !item) return '';
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' font-size='26'>${emoji}</text></svg>`;
-  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}") ${item.hot[0]} ${item.hot[1]}, auto`;
+  if (!emoji || !CURSOR_EMOJIS.some(c => c.emoji === emoji)) return '';
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'>`
+    + `<text x='21' y='22' dominant-baseline='middle' text-anchor='middle' font-size='19'>${emoji}</text>`
+    + `<path d='M1 1 L1 13 L4.2 9.8 L6.6 14.6 L8.6 13.6 L6.3 9 L10.6 9 Z' fill='white' stroke='black' stroke-width='1.1' stroke-linejoin='round'/>`
+    + `</svg>`;
+  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}") 1 1, auto`;
 }
 
 const Ctx = createContext<{ prefs: Prefs; setPrefs(p: Partial<Prefs>): void }>({ prefs: DEFAULT, setPrefs: () => {} });

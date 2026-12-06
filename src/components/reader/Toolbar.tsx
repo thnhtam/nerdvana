@@ -59,10 +59,12 @@ export default function Toolbar(p: Props) {
           <Btn label={p.pen ? 'Bút highlight: bật (chọn chữ là tô màu)' : 'Bút highlight: tắt'} onClick={p.onPen} active={p.pen} testId="pen">
             <Highlighter size={18} />
           </Btn>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center">
             {HIGHLIGHT_COLORS.map(c => (
-              <button key={c} aria-label={`Màu highlight ${c}`} onClick={() => p.onColor(c)}
-                className={`h-5 w-5 rounded-full border-2 ${p.color === c ? 'border-ink' : 'border-transparent'}`} style={{ background: c }} />
+              <button key={c} aria-label={`Màu highlight ${c}`} onClick={() => p.onColor(c)} data-testid="hl-color"
+                className="grid h-9 w-7 place-items-center rounded-md hover:bg-white/10">   {/* vùng bấm rộng hơn chấm màu */}
+                <span className={`h-5 w-5 rounded-full border-2 ${p.color === c ? 'border-ink' : 'border-transparent'}`} style={{ background: c }} />
+              </button>
             ))}
           </div>
         </>)}

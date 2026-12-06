@@ -47,7 +47,49 @@ interface Opts {
 }
 
 const toPx = (p: Point) => ({ x: p.x * innerWidth, y: p.y * innerHeight });
-const CLICKABLE = 'button, select, input, a, [data-gesture-click]';
+const CLICKABLE = 'button, select, input, a, label, summary, [role=button], [role=radio], [role=checkbox], [role=menuitem], [data-gesture-click]';
+const MAGNET = 24;                                // con trỏ tay cách nút ≤ 24px vẫn tính là trỏ trúng (nút nhỏ như ô màu)
+
+/** Nút/ô điều khiển dưới con trỏ tay; nếu không trúng thì "hút" về nút gần nhất trong bán kính MAGNET. */
+export function targetAt(x: number, y: number): HTMLElement | null {
+  const hit = document.elementFromPoint(x, y)?.closest(CLICKABLE) as HTMLElement | null;
+  if (hit) return hit;
+  let best: HTMLElement | null = null, bd = MAGNET;
+  for (const el of document.querySelectorAll<HTMLElement>(CLICKABLE)) {
+    if ((el as HTMLButtonElement).disabled || el.closest('[hidden], [aria-hidden=true]')) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.width * r.height > 60000) continue;   // bỏ qua vùng lớn (cả bảng/nhãn dài)
+    const dx = Math.max(r.left - x, 0, x - r.right), dy = Math.max(r.top - y, 0, y - r.bottom);
+    const d = Math.hypot(dx, dy);
+    if (d < bd && document.elementFromPoint(Math.min(Math.max(x, r.left + 1), r.right - 1), Math.min(Math.max(y, r.top + 1), r.bottom - 1))?.closest(CLICKABLE) === el) { bd = d; best = el; }
+  }
+  return best;
+}
+
+/** Đặt giá trị thanh trượt theo vị trí ngang của con trỏ, báo cho React như người dùng kéo thật. */
+function setRange(el: HTMLInputElement, x: number) {
+  const r = el.getBoundingClientRect();
+  const min = +el.min || 0, max = el.max === '' ? 100 : +el.max, step = +el.step || 1;
+  const u = Math.min(1, Math.max(0, (x - r.left) / r.width));
+  const v = Math.round((min + u * (max - min)) / step) * step;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, String(+v.toFixed(4)));
+  el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+/** Click bằng tay: làm như một cú bấm chuột thật (pointerdown để menu đang mở biết mà đóng, rồi click). */
+function gestureClick(el: HTMLElement, x: number, y: number) {
+  if (!el.closest('[data-testid=camera-panel]')) {
+    el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, button: 0, pointerType: 'mouse', isPrimary: true }));
+  }
+  if (el instanceof HTMLInputElement && el.type === 'range') { setRange(el, x); return; }
+  if (el instanceof HTMLInputElement && el.type !== 'checkbox' && el.type !== 'radio') { el.focus(); return; }
+  if (el instanceof HTMLTextAreaElement) { el.focus(); return; }
+  if (el instanceof HTMLSelectElement) {                 // không mở được danh sách thả xuống: chuyển sang lựa chọn kế tiếp
+    el.selectedIndex = (el.selectedIndex + 1) % el.options.length;
+    el.dispatchEvent(new Event('change', { bubbles: true })); return;
+  }
+  el.click();
+}
 
 export function useGestureControl({ enabled, actions, video, overlay, cursor, viewport, smoothing, swipeSensitivity, cursorMode, cursorSpeed, crop }: Opts): GestureStatus {
   const cropRef = useRef(crop); cropRef.current = crop;
@@ -66,12 +108,13 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
     let zoom0 = 1; let anchor: Point = { x: 0.5, y: 0.5 };
     let selAnchor: ReturnType<typeof caretAt> = null;
     let tinsel = false;                               // cú kéo hiện tại đang nắm dây trang trí
+    let slider: HTMLInputElement | null = null;       // cú kéo hiện tại đang kéo một thanh trượt
     const offs = [
       engine.on('cursor', p => {
         const s = toPx(p);
         if (cursor.current) cursor.current.style.transform = `translate(${s.x}px, ${s.y}px)`;
         if (!cursor.current?.hidden) window.dispatchEvent(new CustomEvent(VCURSOR_EVENT, { detail: s }));
-        const el = document.elementFromPoint(s.x, s.y)?.closest(CLICKABLE) ?? null;
+        const el = slider ? slider : targetAt(s.x, s.y);
         if (el !== hover) { hover?.classList.remove('vhover'); el?.classList.add('vhover'); hover = el; }
       }),
       engine.on('click', p => {
@@ -80,10 +123,9 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
         r.className = 'ripple pointer-events-none fixed z-[60] -ml-5 -mt-5 h-10 w-10 rounded-full border-2 border-ok';
         r.style.left = `${s.x}px`; r.style.top = `${s.y}px`;
         document.body.append(r); setTimeout(() => r.remove(), 450);
-        const el = document.elementFromPoint(s.x, s.y)?.closest(CLICKABLE) as HTMLElement | null;
+        const el = targetAt(s.x, s.y);
         if (!el) { window.dispatchEvent(new CustomEvent(VCLICK_EVENT, { detail: s })); return; }
-        if (el instanceof HTMLInputElement && el.type !== 'checkbox' && el.type !== 'range') el.focus();
-        else el.click();
+        gestureClick(el, s.x, s.y);
       }),
       engine.on('swipeAttempt', a => swipeLog.add(a)),
       engine.on('swipe', s => {
@@ -96,6 +138,8 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
       // Kéo chữ V trên chữ = chọn văn bản (bám theo từ), nhả ra = highlight.
       engine.on('dragStart', p => {
         const s = toPx(p);
+        const t = targetAt(s.x, s.y);
+        if (t instanceof HTMLInputElement && t.type === 'range') { slider = t; setRange(t, s.x); return; }   // khép V trên thanh trượt rồi kéo
         // Khép chữ V sát dây trang trí: dây "nhận" cú kéo (preventDefault) thì không chọn chữ.
         tinsel = !window.dispatchEvent(new CustomEvent<VGrabDetail>(VGRAB_EVENT, { cancelable: true, detail: { phase: 'start', ...s } }));
         if (tinsel) { selAnchor = null; return; }
@@ -105,14 +149,18 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
       }),
       engine.on('dragMove', p => {
         const s = toPx(p);
+        if (slider) { setRange(slider, s.x); return; }
         if (tinsel) { window.dispatchEvent(new CustomEvent<VGrabDetail>(VGRAB_EVENT, { detail: { phase: 'move', ...s } })); return; }
         if (selAnchor) selectBetween(selAnchor, s.x, s.y);
       }),
       engine.on('dragEnd', () => {
+        if (slider) { slider = null; return; }
         if (tinsel) { window.dispatchEvent(new CustomEvent<VGrabDetail>(VGRAB_EVENT, { detail: { phase: 'end', x: 0, y: 0 } })); tinsel = false; return; }
         if (selAnchor) actions.current.commitSelection(); selAnchor = null;
       }),
     ];
+    // Móc kiểm thử: phát sự kiện cử chỉ (toạ độ 0..1) như khi nhận diện từ camera.
+    (window as unknown as Record<string, unknown>).__nerdvanaEmit = (evt: string, d: unknown) => (engine as unknown as { emit(e: string, d: unknown): void }).emit(evt, d);
     return () => {
       offs.forEach(off => off()); hover?.classList.remove('vhover');
       if (tinsel) window.dispatchEvent(new CustomEvent<VGrabDetail>(VGRAB_EVENT, { detail: { phase: 'end', x: 0, y: 0 } }));
