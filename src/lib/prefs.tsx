@@ -1,8 +1,8 @@
 // Tuỳ chọn giao diện vui (con trỏ emoji, vệt sáng lấp lánh): lưu trong localStorage, dùng ở mọi màn hình.
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
-export interface Prefs { cursorEmoji: string; sparkles: boolean }
-const DEFAULT: Prefs = { cursorEmoji: '', sparkles: true };
+export interface Prefs { cursorEmoji: string; sparkles: boolean; holiday: boolean }
+const DEFAULT: Prefs = { cursorEmoji: '', sparkles: true, holiday: true };
 const KEY = 'nerdvana.prefs';
 
 /** Emoji và điểm "mũi nhọn" (hotspot) trên ảnh 32×32 của con trỏ. */

@@ -27,6 +27,10 @@ export default function CursorPicker() {
             <input type="checkbox" data-testid="sparkle-toggle" checked={prefs.sparkles} onChange={e => setPrefs({ sparkles: e.target.checked })} />
             Vệt sáng lấp lánh theo con trỏ
           </label>
+          <label className="mt-2 flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid="holiday-toggle" checked={prefs.holiday} onChange={e => setPrefs({ holiday: e.target.checked })} />
+            🎄 Dây kim tuyến và tuyết rơi
+          </label>
         </div>
       )}
     </div>

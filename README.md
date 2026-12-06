@@ -38,6 +38,7 @@ Chuột và bàn phím vẫn luôn dùng được song song.
 | ✋ **Cử chỉ tay** | Con trỏ, click, vuốt lật trang, zoom, chọn chữ, mở / gập sách bằng hai tay |
 | 🎥 **Đọc từ xa** | Camera 720p kèm zoom số 1–4× và chọn vùng nhận diện, để ngồi xa màn hình vẫn điều khiển được |
 | ✨ **Cá nhân hóa** | Con trỏ emoji, vệt sáng lấp lánh, khung camera đặt ở góc tùy chọn |
+| 🎄 **Giáng sinh** | Khung dây kim tuyến kéo được (co giãn, đung đưa theo vật lý lò xo) và tuyết rơi phía sau trang sách |
 
 <table>
 <tr>

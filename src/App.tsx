@@ -4,6 +4,7 @@ import ReadingRoom from './components/reader/ReadingRoom';
 import { ToastProvider } from './components/ui/Toast';
 import { PrefsProvider } from './lib/prefs';
 import SparkleTrail from './components/ui/SparkleTrail';
+import HolidayDecor from './components/ui/HolidayDecor';
 
 // Định tuyến đơn giản bằng hash: #/ = giá sách, #/read/<id> = phòng đọc. Tải lại trang vẫn ở đúng chỗ.
 function parse(): string | null {
@@ -22,6 +23,7 @@ export default function App() {
     <PrefsProvider>
       <ToastProvider>
         {bookId ? <ReadingRoom key={bookId} bookId={bookId} /> : <Bookshelf />}
+        <HolidayDecor />
         <SparkleTrail />
       </ToastProvider>
     </PrefsProvider>

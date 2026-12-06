@@ -67,3 +67,7 @@ body { margin: 0; background: var(--color-bg); color: var(--color-ink); }
 
 /* Đang dùng tay: ẩn con trỏ chuột để chỉ còn một con trỏ (độ ưu tiên cao hơn quy tắc con trỏ emoji) */
 html[data-pointer='hand'], html[data-pointer='hand'] *, html[data-pointer='hand'] *::before, html[data-pointer='hand'] *::after { cursor: none !important; }
+
+/* Dây kim tuyến: đổi con trỏ khi rê gần dây / đang kéo dây (ưu tiên hơn con trỏ emoji) */
+html[data-tinsel='hover'], html[data-tinsel='hover'] * { cursor: grab !important; }
+html[data-tinsel='drag'], html[data-tinsel='drag'] * { cursor: grabbing !important; user-select: none !important; }
