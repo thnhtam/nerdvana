@@ -21,7 +21,7 @@ export default function SwipeTrainer({ settings, status, cvOn, onSettings }: Pro
       </label>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" data-testid="swipe-record" checked={log.recording} onChange={e => swipeLog.setRecording(e.target.checked)} />
-        Chế độ thử vuốt (ghi lại từng lần vuốt)
+        Chế độ thử (ghi lại từng lần vuốt, mở / gập sách)
       </label>
       {log.recording && (
         <div className="mt-2 space-y-2 text-xs">
@@ -38,8 +38,9 @@ export default function SwipeTrainer({ settings, status, cvOn, onSettings }: Pro
           <ul className="max-h-40 space-y-0.5 overflow-auto" data-testid="swipe-list">
             {log.attempts.slice(-12).reverse().map((a, i) => (
               <li key={a.t + '-' + i} className={a.accepted ? 'text-ok' : 'text-warn'}>
-                {a.accepted ? '✓' : '✗'} {a.dir === 'left' ? '← trái' : 'phải →'} · {SWIPE_REASON[a.reason] ?? a.reason}
-                <span className="text-muted"> · {a.dist} tay · {a.ms} ms</span>
+                {a.accepted ? '✓' : '✗'} {a.kind === 'close' ? '🙌 Gập sách' : a.kind === 'open' ? '🙌 Mở sách' : a.dir === 'left' ? '← trái' : 'phải →'}
+                {a.accepted && a.kind ? '' : ` · ${SWIPE_REASON[a.reason] ?? a.reason}`}
+                <span className="text-muted">{a.kind ? ` · gần nhất ${a.dist} · xa nhất ${a.vert} tay` : ` · ${a.dist} tay · ${a.ms} ms`}</span>
               </li>
             ))}
           </ul>

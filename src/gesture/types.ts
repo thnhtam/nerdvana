@@ -26,6 +26,7 @@ export interface GestureEvents {
 /** Một cú vuốt. Đơn vị khoảng cách: cỡ tay; tốc độ: cỡ tay/giây. */
 export interface SwipeAttempt {
   t: number; accepted: boolean;
+  kind?: 'swipe' | 'open' | 'close';   // không có = vuốt; open/close = mở/gập sách bằng hai tay (dist = gần nhất, vert = xa nhất)
   reason: string;            // ok | exit | short | slow | diagonal | long | pose | cooldown | return
   dir: 'left' | 'right'; dist: number; vert: number; peak: number; ms: number; okRatio: number; frames: number;
   handSize: number; trace: number[][];
@@ -37,6 +38,7 @@ export interface Features {
   thumbGap: number;   // đầu ngón cái → gốc ngón trỏ / cỡ tay
   vGap: number;       // đầu ngón trỏ → đầu ngón giữa / cỡ tay
   lGap: number;       // đầu ngón cái → đầu ngón trỏ / cỡ tay (dùng cho zoom)
+  reach: number;      // trung bình cổ tay → đầu 4 ngón / cỡ tay (bàn tay mở ~1,9, nắm ~1)
   palm: Point;
   pointer: Landmark;
 }

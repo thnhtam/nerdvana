@@ -306,3 +306,43 @@ describe('vuốt lật trang', () => {
     expect(tries.at(-1)?.reason).toBe('short');
   });
 });
+
+describe('vuốt trang trước và gập sách', () => {
+  test('tay ở nửa phải màn hình vuốt ra ngoài (sang phải) quãng ngắn hơn vẫn lật về trang trước', () => {
+    const { acts, run } = swipeRig();
+    run(() => openAt(0.38), 300);                                    // ảnh camera cx 0.38 = nửa phải màn hình
+    run((i, n) => openAt(0.38 - 0.13 * ease(i / n)), 260);
+    run(() => openAt(0.25), 300);
+    expect(acts).toEqual(['prev']);
+  });
+  test('quay mu bàn tay / nghiêng tay khi vuốt (nhận sai từng ngón) vẫn lật', () => {
+    const { acts, run } = swipeRig();
+    // tư thế "khác": 3 ngón duỗi nhưng ngón cái + ngón út bị nhận gập, xen lẫn khung nhòe chỉ thấy 2 ngón
+    const tilted = (cx: number, i: number) => hand({ middle: 'ext', ring: i % 2 ? 'ext' : 'curl', pinky: 'curl', idxAngle: -8, cx });
+    run(() => openAt(0.6), 300);
+    run((i, n) => tilted(0.6 - 0.3 * ease(i / n), i), 260);
+    run(() => openAt(0.3), 300);
+    expect(acts).toEqual(['prev']);
+  });
+});
+
+test('gập sách: hai tay đang cách xa đưa lại gần, che nhau (chỉ thấy 1 tay), giữ ngắn = gập', () => {
+  const e = new GestureEngine(); const log: string[] = []; const tries: any[] = []; let t = 0;
+  e.on('handsTogether', () => log.push('close')); e.on('handsApart', () => log.push('open')); e.on('swipeAttempt', a => tries.push(a));
+  const run = (fn: () => Landmark[][], ms: number) => { for (let i = 0; i < ms / 33; i++) { t += 33; e.update(fn(), t, ASPECT); } };
+  run(twoOpen(0.55), 500);                                           // hai tay cách nhau vừa phải (không cần dang rộng)
+  for (let g = 0.55; g >= 0.3; g -= 0.05) run(twoOpen(g), 33);
+  run(() => [POSES.open({ cx: 0.5 })], 260);                         // hai tay chồng lên nhau: chỉ thấy một
+  expect(log).toEqual(['close']);
+  expect(tries.at(-1)).toMatchObject({ kind: 'close', accepted: true });
+});
+
+test('hai tay chụm lại nhưng tư thế nhận chập chờn vẫn gập được', () => {
+  const e = new GestureEngine(); let n = 0; let t = 0;
+  e.on('handsTogether', () => n++);
+  const flick = (g: number, i: number) => [POSES.open({ cx: 0.5 - g / 2 }), i % 3 === 0 ? POSES.vOpen({ cx: 0.5 + g / 2 }) : POSES.open({ cx: 0.5 + g / 2 })];
+  let i = 0;
+  const run = (g: number, ms: number) => { for (let k = 0; k < ms / 33; k++) { t += 33; e.update(flick(g, i++), t, ASPECT); } };
+  run(0.6, 400); for (let g = 0.6; g >= 0.18; g -= 0.06) run(g, 33); run(0.18, 300);
+  expect(n).toBe(1);
+});

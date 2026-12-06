@@ -8,6 +8,7 @@ export const SWIPE_REASON: Record<string, string> = {
   short: 'Quãng vuốt ngắn quá', slow: 'Vuốt chậm quá', diagonal: 'Vuốt chéo / dọc nhiều quá',
   long: 'Vuốt lâu quá (giống di tay)', pose: 'Không thấy rõ bàn tay mở', cooldown: 'Hai lần vuốt sát nhau quá',
   return: 'Bị coi là động tác đưa tay về',
+  notClose: 'Hai tay chưa chụm đủ gần', notApart: 'Trước đó hai tay chưa cách xa', notHeld: 'Chụm lại chưa giữ đủ lâu',
 };
 
 interface State { recording: boolean; attempts: SwipeAttempt[]; startedAt: number }

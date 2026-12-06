@@ -23,16 +23,21 @@ export const DEFAULTS = {
   swipeMinPeak: 2.8,      // tốc độ đỉnh tối thiểu (~25 cm/s)
   swipeMaxMs: 900,        // vuốt lâu hơn thì coi như đang di tay bình thường
   swipeStraight: 1.1,     // ngang phải lớn hơn dọc ít nhất chừng này lần (cho phép vuốt hơi vòng cung)
-  swipeOkRatio: 0.5,      // ít nhất nửa số khung hình trong cú vuốt thấy bàn tay mở (vuốt nhanh hay bị mờ)
+  swipeOkRatio: 0.35,     // ít nhất 35% số khung hình trong cú vuốt thấy bàn tay mở (vuốt nhanh hay bị mờ)
+  swipeOutward: 0.75,     // vuốt ra phía ngoài người (tay phải vuốt sang phải...) tầm với ngắn hơn: nới ngưỡng
   swipeSameDirMs: 350,    // vuốt liên tiếp cùng chiều: cách nhau tối thiểu
-  swipeReturnMs: 900,     // sau khi vuốt, động tác đưa tay về (ngược chiều) trong khoảng này bị bỏ qua...
+  swipeReturnMs: 700,     // sau khi vuốt, động tác đưa tay về (ngược chiều) trong khoảng này bị bỏ qua...
   swipeReturnStillMs: 150,// ...trừ khi tay đã dừng lại chừng này
   swipeDropMs: 250,       // mất dấu tay ngắn (do nhòe khi vuốt nhanh) vẫn giữ cú vuốt
   swipeSensitivity: 1,    // >1 dễ nhận hơn, <1 khó hơn (chỉnh trong Cài đặt)
   zoomExponent: 1.7,      // k trong s = s0 × (d/d0)^k
   zoomDeadzone: 0.05,     // ±5%: tay run không gây zoom
-  handsTogether: 2.2,     // khoảng cách hai cổ tay (tính bằng cỡ tay) dưới mức này = hai tay gần nhau
-  handsApart: 4.0,        // trên mức này = hai tay đã tách ra
+  handsTogether: 2.6,     // khoảng cách hai cổ tay (tính bằng cỡ tay) dưới mức này = hai tay gần nhau
+  handsApart: 4.0,        // trên mức này = hai tay đã tách ra (mở sách)
+  handsCloseFrom: 3.2,    // gập sách: trước đó hai tay chỉ cần cách nhau hơn mức này...
+  handsCloseWindowMs: 2500, // ...trong khoảng thời gian này
+  handsCloseHoldMs: 180,  // rồi chụm lại và giữ chừng này
+  handsGraceMs: 350,      // hai tay che nhau / mất dấu một tay ngắn vẫn giữ chế độ hai tay
   handsWindowMs: 1500,    // tách/chụm phải diễn ra trong khoảng này
   handsHoldMs: 250,       // đóng sách: giữ hai tay gần nhau một chút để xác nhận
   handsCooldownMs: 1500,
@@ -59,6 +64,7 @@ export function features(landmarks: Landmark[], aspect: number, cfg = DEFAULTS, 
     thumbGap,
     vGap: dist(p[8], p[12]) / size,
     lGap: dist(p[4], p[8]) / size,
+    reach: [8, 12, 16, 20].reduce((s, i) => s + dist(p[0], p[i]), 0) / 4 / size,
     palm,
     pointer: landmarks[5],
   };
@@ -73,6 +79,12 @@ export function classifyPose(f: Features): Pose {
   return 'other';
 }
 
+/** Bàn tay mở, kể cả khi quay mu bàn tay hay nghiêng cạnh về camera (lúc đó nhận từng ngón hay sai). */
+export function isOpenish(f: Features) {
+  const n = +f.ext.index + +f.ext.middle + +f.ext.ring + +f.ext.pinky;
+  return n >= 3 || f.reach > 1.55;
+}
+
 /** Hệ số zoom từ tỉ lệ d/d0, có vùng chết để tay run không gây zoom. */
 export function zoomFactor(ratio: number, dead = DEFAULTS.zoomDeadzone, k = DEFAULTS.zoomExponent) {
   const r = ratio > 1 + dead ? ratio / (1 + dead) : ratio < 1 - dead ? ratio / (1 - dead) : 1;
@@ -81,6 +93,12 @@ export function zoomFactor(ratio: number, dead = DEFAULTS.zoomDeadzone, k = DEFA
 
 interface Stroke { t0: number; x0: number; y0: number; dir: number; peak: number; n: number; okN: number; x: number; y: number; t: number; fired: boolean; trace: number[][] }
 export interface SwipeView { trail: { x: number; y: number; t: number; ok: boolean }[]; progress: number; fired: boolean }
+function newHandsState() {
+  return {
+    lastTogether: 0, lastApart: 0, lastFar: 0, togetherSince: null as number | null, cooldownUntil: 0,
+    lastOk: 0, lastD: Infinity, start: 0, minD: Infinity, maxD: 0, fired: false,
+  };
+}
 function newSwipeState() {
   return {
     size: 0, samples: [] as { t: number; x: number; y: number }[], trail: [] as SwipeView['trail'],
@@ -107,7 +125,7 @@ export class GestureEngine {
   private zoom: { d0: number; d: number; factor: number } | null = null;
   private lastWrist: Point | null = null;
   private twoSince: number | null = null;
-  private hands2 = { lastTogether: 0, lastApart: 0, togetherSince: null as number | null, cooldownUntil: 0 };
+  private hands2 = newHandsState();
 
   constructor(cfg: Partial<GestureConfig> = {}) {
     this.cfg = { ...DEFAULTS, ...cfg };
@@ -134,7 +152,7 @@ export class GestureEngine {
     this.mode = 'none'; this.candidate = 'none'; this.cursor = null; this.vArmed = false;
     this.sw = newSwipeState();
     this.lastWrist = null; this.twoSince = null;
-    this.hands2 = { lastTogether: 0, lastApart: 0, togetherSince: null, cooldownUntil: 0 };
+    this.hands2 = newHandsState();
     this.fx.reset(); this.fy.reset();
   }
 
@@ -146,18 +164,23 @@ export class GestureEngine {
     const cfg = this.cfg;
     const list: Landmark[][] = !input || input.length === 0 ? [] : Array.isArray(input[0]) ? (input as Landmark[][]) : [input as Landmark[]];
 
+    // Hai bàn tay mở -> chế độ hai tay. Khi hai tay chụm sát, MediaPipe hay nhận sai tư thế hoặc chỉ còn thấy một tay
+    // (hai tay che nhau): vẫn giữ chế độ hai tay một lúc, và coi như hai tay đang chụm.
+    const h2 = this.hands2;
     if (list.length >= 2) {
       const fa = features(list[0], aspect, cfg), fb = features(list[1], aspect, cfg);
-      if (classifyPose(fa) === 'open' && classifyPose(fb) === 'open') {
-        this.twoSince ??= tMs;
-        if (tMs - this.twoSince >= 150) {
-          if (this.mode !== 'twohands') { this.releasePress(tMs, false); this.endZoom(); this.setMode('twohands'); }
-          const d = this.updateTwoHands(list, fa, fb, aspect, tMs);
-          return { mode: 'twohands', cursor: this.cursor, vArmed: false, press: null, zoomFactor: null, handsDist: d };
-        }
-      } else this.twoSince = null;
+      if (isOpenish(fa) && isOpenish(fb)) { this.twoSince ??= tMs; h2.lastOk = tMs; }
+      else if (tMs - h2.lastOk > (this.mode === 'twohands' ? cfg.handsGraceMs : 120)) this.twoSince = null;   // chịu nhận sai thoáng qua
+      if (this.twoSince !== null && tMs - this.twoSince >= 150) {
+        if (this.mode !== 'twohands') { this.releasePress(tMs, false); this.endZoom(); this.swipeCancel(tMs); this.setMode('twohands'); this.startHandsSession(tMs); }
+        const d = this.updateTwoHands(list, fa, fb, aspect, tMs);
+        return { mode: 'twohands', cursor: this.cursor, vArmed: false, press: null, zoomFactor: null, handsDist: d };
+      }
+    } else if (this.mode === 'twohands' && tMs - h2.lastOk < cfg.handsGraceMs && h2.lastD < cfg.handsTogether + 0.8) {
+      const d = this.feedHandsDist(h2.lastD, tMs);                // hai tay che nhau: giữ khoảng cách cuối
+      return { mode: 'twohands', cursor: this.cursor, vArmed: false, press: null, zoomFactor: null, handsDist: d };
     } else this.twoSince = null;
-    if (this.mode === 'twohands') { this.setMode('none'); this.candidate = 'none'; this.hands2.togetherSince = null; }
+    if (this.mode === 'twohands') { this.endHandsSession(tMs); this.setMode('none'); this.candidate = 'none'; this.twoSince = null; }
 
     const landmarks = this.pickPrimary(list);
     if (!landmarks) {
@@ -218,18 +241,51 @@ export class GestureEngine {
   }
 
   private updateTwoHands(list: Landmark[][], fa: Features, fb: Features, aspect: number, tMs: number): number {
-    const cfg = this.cfg, h = this.hands2;
     const a = list[0][0], b = list[1][0];
     const d = Math.hypot((a.x - b.x) * aspect, a.y - b.y) / ((fa.size + fb.size) / 2);
+    return this.feedHandsDist(d, tMs);
+  }
+
+  private feedHandsDist(d: number, tMs: number): number {
+    const cfg = this.cfg, h = this.hands2;
+    h.lastD = d;
+    h.minD = Math.min(h.minD, d); h.maxD = Math.max(h.maxD, d);
     if (d < cfg.handsTogether) { h.lastTogether = tMs; h.togetherSince ??= tMs; } else h.togetherSince = null;
     if (d > cfg.handsApart) h.lastApart = tMs;
+    if (d > cfg.handsCloseFrom) h.lastFar = tMs;
     if (tMs < h.cooldownUntil) return d;
     if (d > cfg.handsApart && h.lastTogether && tMs - h.lastTogether < cfg.handsWindowMs) {
-      this.emit('handsApart', { d }); h.cooldownUntil = tMs + cfg.handsCooldownMs; h.lastTogether = 0; h.lastApart = 0;
-    } else if (h.togetherSince !== null && tMs - h.togetherSince >= cfg.handsHoldMs && h.lastApart && tMs - h.lastApart < cfg.handsWindowMs + cfg.handsHoldMs) {
-      this.emit('handsTogether', { d }); h.cooldownUntil = tMs + cfg.handsCooldownMs; h.lastApart = 0; h.lastTogether = 0;
+      this.emit('handsApart', { d }); this.logHands(tMs, 'open', true, 'ok');
+      h.cooldownUntil = tMs + cfg.handsCooldownMs; h.lastTogether = 0; h.lastApart = 0; h.lastFar = 0;
+    } else if (h.togetherSince !== null && tMs - h.togetherSince >= cfg.handsCloseHoldMs && h.lastFar && h.togetherSince - h.lastFar < cfg.handsCloseWindowMs) {
+      this.emit('handsTogether', { d }); this.logHands(tMs, 'close', true, 'ok');
+      h.cooldownUntil = tMs + cfg.handsCooldownMs; h.lastApart = 0; h.lastTogether = 0; h.lastFar = 0;
     }
     return d;
+  }
+
+  private startHandsSession(tMs: number) {
+    const h = this.hands2;
+    Object.assign(h, { start: tMs, minD: Infinity, maxD: 0, fired: false, togetherSince: null, lastTogether: 0, lastApart: 0, lastFar: 0, lastOk: tMs });
+  }
+
+  /** Kết thúc chế độ hai tay mà chưa mở/gập được: ghi lại lý do (cho chế độ thử). */
+  private endHandsSession(tMs: number) {
+    const h = this.hands2, cfg = this.cfg;
+    h.togetherSince = null;
+    if (h.fired || h.maxD - h.minD < 0.8) return;                 // không có động tác rõ ràng
+    const reason = h.minD >= cfg.handsTogether ? 'notClose' : h.maxD <= cfg.handsCloseFrom ? 'notApart' : 'notHeld';
+    this.logHands(tMs, h.minD < cfg.handsTogether && h.lastD < cfg.handsTogether ? 'close' : 'open', false, reason);
+  }
+
+  private logHands(tMs: number, kind: 'open' | 'close', accepted: boolean, reason: string) {
+    const h = this.hands2;
+    if (accepted) h.fired = true;
+    this.emit('swipeAttempt', {
+      t: Math.round(tMs), kind, accepted, reason, dir: kind === 'open' ? 'right' : 'left',
+      dist: +(isFinite(h.minD) ? h.minD : 0).toFixed(2), vert: +h.maxD.toFixed(2), peak: 0, ms: Math.round(tMs - h.start), okRatio: 1, frames: 0,
+      handSize: 0, trace: [],
+    });
   }
 
   private setMode(mode: Mode) {
@@ -271,8 +327,7 @@ export class GestureEngine {
   // Lật trang ngay khi cú vuốt đạt đủ quãng + tốc độ (không đợi tay dừng) để phản hồi nhanh.
   private updateSwipe(f: Features, tMs: number, aspect: number) {
     const cfg = this.cfg, sw = this.sw;
-    const ext = f.ext, fingers = +ext.index + +ext.middle + +ext.ring + +ext.pinky;
-    const ok = fingers >= 3;                                          // bàn tay mở (cho phép 1 ngón bị nhận nhầm)
+    const ok = isOpenish(f);                                          // bàn tay mở (chịu được nghiêng / quay mu bàn tay)
     sw.size = sw.size ? sw.size * 0.8 + f.size * 0.2 : f.size;
     const x = (1 - f.palm.x) * aspect, y = f.palm.y;                  // lật gương; cùng thang đo x/y
     // vừa thấy lại tay sau khi mất dấu giữa cú vuốt: nối tiếp từ vị trí cuối của cú vuốt
@@ -317,11 +372,15 @@ export class GestureEngine {
     const k = cfg.swipeSensitivity;
     const dx = (st.x - st.x0) * st.dir / sw.size, dy = Math.abs(st.y - st.y0) / sw.size;
     const dur = st.t - st.t0;
-    const minDist = cfg.swipeMinDist / k * (exitedFrame ? 0.6 : 1);
+    // Vuốt ra phía ngoài người (tay đang ở nửa phải màn hình mà vuốt sang phải, hoặc ngược lại) với không xa bằng
+    // vuốt vào trong, cổ tay lại hay xoay khiến khó thấy ngón: nới ngưỡng cho chiều này.
+    const half = this.lastAspect / 2;
+    const outward = (st.x0 - half) * st.dir > 0.04 * this.lastAspect ? cfg.swipeOutward : 1;
+    const minDist = cfg.swipeMinDist / k * (exitedFrame ? 0.6 : 1) * outward;
     let reason: string | null = null;
     if (st.okN / st.n < cfg.swipeOkRatio) reason = 'pose';
     else if (dx < minDist) reason = 'short';
-    else if (st.peak < cfg.swipeMinPeak / k) reason = 'slow';
+    else if (st.peak < cfg.swipeMinPeak / k * outward) reason = 'slow';
     else if (dx < cfg.swipeStraight * dy) reason = 'diagonal';
     else if (dur > cfg.swipeMaxMs) reason = 'long';
     else if (sw.last) {
