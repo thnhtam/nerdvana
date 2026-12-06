@@ -21,17 +21,11 @@ export const CURSOR_EMOJIS: { emoji: string; label: string }[] = [
   { emoji: '📖', label: 'Sách', },
 ];
 
-/**
- * Con trỏ emoji: hình emoji thì mỗi máy vẽ một kiểu, khó biết đâu là "đầu nhọn". Vì vậy điểm chạm luôn là
- * mũi tên nhỏ ở góc trên-trái (toạ độ 1,1), emoji nằm lệch xuống dưới-phải như một nhãn dán.
- */
+/** Con trỏ emoji: điểm chạm là tâm của emoji (emoji vẽ căn giữa ảnh 32×32, điểm nóng 16,16). */
 export function cursorCss(emoji: string): string {
   if (!emoji || !CURSOR_EMOJIS.some(c => c.emoji === emoji)) return '';
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'>`
-    + `<text x='21' y='22' dominant-baseline='middle' text-anchor='middle' font-size='19'>${emoji}</text>`
-    + `<path d='M1 1 L1 13 L4.2 9.8 L6.6 14.6 L8.6 13.6 L6.3 9 L10.6 9 Z' fill='white' stroke='black' stroke-width='1.1' stroke-linejoin='round'/>`
-    + `</svg>`;
-  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}") 1 1, auto`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32'><text x='16' y='17' dominant-baseline='middle' text-anchor='middle' font-size='24'>${emoji}</text></svg>`;
+  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}") 16 16, auto`;
 }
 
 const Ctx = createContext<{ prefs: Prefs; setPrefs(p: Partial<Prefs>): void }>({ prefs: DEFAULT, setPrefs: () => {} });

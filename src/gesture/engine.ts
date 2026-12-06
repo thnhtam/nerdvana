@@ -14,7 +14,7 @@ export const DEFAULTS = {
   modeExitMs: { L: 200 } as Partial<Record<Mode, number>>,   // đang zoom thì khó thoát nhầm hơn
   vOpen: 0.42,            // khoảng cách đầu trỏ–đầu giữa / cỡ tay: trên = dang chữ V
   vClose: 0.28,           // dưới = đã khép
-  clickMaxMs: 250,
+  clickMaxMs: 300,
   // Vuốt lật trang. Mọi khoảng cách tính theo "cỡ tay" (cổ tay → gốc ngón giữa, ~9–10 cm ngoài đời),
   // nên ngồi gần hay xa camera đều như nhau. Một cú vuốt tự nhiên đi ~15–30 cm trong 0,2–0,5 giây.
   swipeStartSpeed: 2.0,   // tay đi nhanh hơn mức này (cỡ tay/giây) thì bắt đầu tính một cú vuốt
@@ -348,7 +348,7 @@ export class GestureEngine {
   private releasePress(tMs: number, normal: boolean) {
     if (!this.press) return;
     const p = this.press; this.press = null;
-    if (p.dragging) this.emit('dragEnd', { ...(this.cursor ?? p) });
+    if (p.dragging) this.emit('dragEnd', { ...(this.cursor ?? p), cancelled: !normal });
     else if (normal && tMs - p.t <= this.cfg.clickMaxMs) this.emit('click', { x: p.x, y: p.y });
     this.vArmed = normal;
     this.emit('release', {});

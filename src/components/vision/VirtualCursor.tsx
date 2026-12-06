@@ -14,10 +14,10 @@ const VirtualCursor = forwardRef<HTMLDivElement, { visible: boolean }>(({ visibl
       group-data-[state=drag]:ml-[-6px] group-data-[state=drag]:mt-[-6px] group-data-[state=drag]:h-3 group-data-[state=drag]:w-3 group-data-[state=drag]:bg-accent
       group-data-[mode=open]:opacity-40 group-data-[mode=fist]:opacity-30 group-data-[mode=other]:opacity-30
       group-data-[mode=L]:border-ok" />
-    {/* chấm tâm = điểm chạm thật của con trỏ tay */}
+    {/* emoji căn giữa đúng điểm chạm; chấm tâm nhỏ đè lên = chỗ sẽ bấm */}
+    {prefs.cursorEmoji && <span className="pointer-events-none absolute left-0 top-0 -translate-x-1/2 -translate-y-1/2 text-2xl leading-none drop-shadow">{prefs.cursorEmoji}</span>}
     <div className="absolute -ml-[3px] -mt-[3px] h-1.5 w-1.5 rounded-full bg-white shadow-[0_0_0_1.5px_rgba(0,0,0,0.8)]" />
-    {prefs.cursorEmoji && <span className="pointer-events-none absolute left-2.5 top-2 text-lg leading-none drop-shadow">{prefs.cursorEmoji}</span>}
-    <span data-badge className="absolute left-5 top-7 whitespace-nowrap rounded bg-black/70 px-1.5 text-xs empty:hidden" />
+    <span data-badge className="absolute left-5 top-4 whitespace-nowrap rounded bg-black/70 px-1.5 text-xs empty:hidden" />
   </div>
   );
 });

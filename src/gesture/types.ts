@@ -12,7 +12,7 @@ export interface GestureEvents {
   click: Point;
   dragStart: Point;
   dragMove: Point;
-  dragEnd: Point;
+  dragEnd: Point & { cancelled?: boolean };   // cancelled: tay mất dấu / đổi tư thế, không phải dang V ra lại
   release: Record<string, never>;
   swipe: { dir: 'left' | 'right'; action: 'next' | 'prev' };
   swipeAttempt: SwipeAttempt;        // mỗi cú vuốt (được nhận hay bị bỏ qua), để xem lý do và ghi log

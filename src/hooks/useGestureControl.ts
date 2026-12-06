@@ -109,6 +109,7 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
     let selAnchor: ReturnType<typeof caretAt> = null;
     let tinsel = false;                               // cú kéo hiện tại đang nắm dây trang trí
     let slider: HTMLInputElement | null = null;       // cú kéo hiện tại đang kéo một thanh trượt
+    let held: HTMLElement | null = null;              // khép V hơi lâu trên một nút: dang V ra lại vẫn tính là bấm
     const offs = [
       engine.on('cursor', p => {
         const s = toPx(p);
@@ -140,6 +141,9 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
         const s = toPx(p);
         const t = targetAt(s.x, s.y);
         if (t instanceof HTMLInputElement && t.type === 'range') { slider = t; setRange(t, s.x); return; }   // khép V trên thanh trượt rồi kéo
+        // Khép V trên nút (không phải trên chữ của trang) mà giữ quá lâu thành "kéo": coi như đang nhấn nút,
+        // dang V ra lại mà vẫn ở trên nút thì bấm. Trước đây cú khép chậm bị hiểu thành kéo chọn chữ nên nút không ăn.
+        if (t && !t.closest('[data-testid=viewport]')) { held = t; return; }
         // Khép chữ V sát dây trang trí: dây "nhận" cú kéo (preventDefault) thì không chọn chữ.
         tinsel = !window.dispatchEvent(new CustomEvent<VGrabDetail>(VGRAB_EVENT, { cancelable: true, detail: { phase: 'start', ...s } }));
         if (tinsel) { selAnchor = null; return; }
@@ -149,17 +153,26 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
       }),
       engine.on('dragMove', p => {
         const s = toPx(p);
+        if (held) return;
         if (slider) { setRange(slider, s.x); return; }
         if (tinsel) { window.dispatchEvent(new CustomEvent<VGrabDetail>(VGRAB_EVENT, { detail: { phase: 'move', ...s } })); return; }
         if (selAnchor) selectBetween(selAnchor, s.x, s.y);
       }),
-      engine.on('dragEnd', () => {
+      engine.on('dragEnd', p => {
         if (slider) { slider = null; return; }
+        if (held) {
+          const el = held; held = null;
+          const s = toPx(p);
+          if (!p.cancelled && (targetAt(s.x, s.y) === el || el.contains(targetAt(s.x, s.y)))) gestureClick(el, s.x, s.y);
+          return;
+        }
         if (tinsel) { window.dispatchEvent(new CustomEvent<VGrabDetail>(VGRAB_EVENT, { detail: { phase: 'end', x: 0, y: 0 } })); tinsel = false; return; }
         if (selAnchor) actions.current.commitSelection(); selAnchor = null;
       }),
     ];
     // Móc kiểm thử: phát sự kiện cử chỉ (toạ độ 0..1) như khi nhận diện từ camera.
+    // Móc kiểm thử: đưa thẳng các điểm mốc bàn tay vào bộ nhận diện (đi đúng luồng thật, không cần webcam).
+    (window as unknown as Record<string, unknown>).__nerdvanaFeed = (hands: Parameters<GestureEngine['update']>[0], t: number) => { engine.update(hands, t, 4 / 3); };
     (window as unknown as Record<string, unknown>).__nerdvanaEmit = (evt: string, d: unknown) => (engine as unknown as { emit(e: string, d: unknown): void }).emit(evt, d);
     return () => {
       offs.forEach(off => off()); hover?.classList.remove('vhover');
