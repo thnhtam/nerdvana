@@ -19,7 +19,7 @@ const GESTURES: [string, string][] = [
   ['☝️ Chỉ ngón trỏ', 'Di chuyển con trỏ (theo gốc ngón trỏ). Đưa con trỏ ra mép khung đọc khi đang zoom để cuộn.'],
   ['✌️ Dang chữ V rồi khép nhanh', 'Click: bấm nút, hoặc mép trang để lật.'],
   ['🤏 Chữ L (ngón cái + ngón trỏ), giữ 0,3 giây', 'Xòe hai ngón ra để phóng to, chụm lại để thu nhỏ, quanh vị trí con trỏ. Muốn phóng to tiếp: gập ngón cái, đưa tay về, rồi làm chữ L lần nữa.'],
-  ['🖐️ Bàn tay mở, vuốt ngang', 'Sang trái = trang sau, sang phải = trang trước. Vuốt dứt khoát khoảng một gang tay; đưa tay về thoải mái, không bị lật ngược. Vuốt mãi không ăn? Mở ⚙ Cài đặt → Chế độ thử để xem lý do. Tắt khi đang zoom.'],
+  ['🖐️ Bàn tay mở, vuốt ngang', 'Sang trái = trang sau, sang phải = trang trước. Vuốt dứt khoát khoảng một gang tay; đưa tay về thoải mái, không bị lật ngược. Vuốt mãi không ăn? Mở ⚙ Cài đặt → Chế độ thử để xem lý do. Đang zoom vẫn lật được.'],
   ['✌️ Khép chữ V, giữ rồi kéo trên chữ', 'Chọn văn bản, bám theo từng từ. Mở hai ngón ra là tô highlight bằng màu đang chọn.'],
   ['🙌 Hai bàn tay mở: tách ra / chụm lại', 'Tách ra khi đang ở bìa = mở sách. Đưa hai tay lại sát nhau (chạm hoặc chồng lên nhau cũng được) và giữ khoảng 0,2 giây = gập sách về bìa.'],
 ];

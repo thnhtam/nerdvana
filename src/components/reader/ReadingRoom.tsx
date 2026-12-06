@@ -122,7 +122,13 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
     const target = startOf(Math.max(1, Math.min(count, n)), count, layoutMode);
     if (target === page) { toast(target === 1 ? 'Đang ở bìa sách' : 'Đã tới trang cuối', 1200); return; }
     getSelection()?.removeAllRanges(); setHlMenu(null);
-    if (viewRef.current.s > 1.001) { setPage(target); return; }     // đang zoom: chuyển thẳng, không hiệu ứng
+    if (viewRef.current.s > 1.001) {
+      // Đang zoom: giữ nguyên mức zoom, chuyển thẳng sang trang mới. Lật tới thì về góc trên-trái (đầu trang),
+      // lật lui thì về góc dưới-phải (cuối trang trước) như khi đọc sách thật.
+      const big = 1e6, fwd = (dir ?? (target > page ? 'next' : 'prev')) === 'next';
+      setPage(target); setView(fit({ s: viewRef.current.s, tx: fwd ? big : -big, ty: fwd ? big : -big }));
+      return;
+    }
     busy.current = true;                                           // đang chuẩn bị ảnh cho hiệu ứng
     const to = slotsOf(target, count, layoutMode);
     // Chuẩn bị sẵn ảnh các trang dùng trong hiệu ứng (thường đã có trong bộ đệm).
@@ -132,7 +138,7 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
     }
     setAnim({ dir: dir ?? (target > page ? 'next' : 'prev'), from: slots, to, target });
     busy.current = false;
-  }, [count, source, geo, page, layoutMode, slots, res, toast]);
+  }, [count, source, geo, page, layoutMode, slots, res, toast, fit]);
   const onAnimDone = useCallback(() => { setPage(p => animRef.current?.target ?? p); setAnim(null); }, []);
   const next = useCallback(() => goTo(nextOf(page, count, layoutMode), 'next'), [goTo, page, count, layoutMode]);
   const prev = useCallback(() => goTo(prevOf(page, count, layoutMode), 'prev'), [goTo, page, count, layoutMode]);
@@ -147,12 +153,13 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
   // chỉ xét vị trí khi bấm-thả tại chỗ (không kéo, không bôi chữ).
   const [edgeHover, setEdgeHover] = useState<'prev' | 'next' | null>(null);
   const edgeAt = useCallback((x: number, y: number): 'prev' | 'next' | null => {
-    if (viewRef.current.s > 1.001) return null;
     const vp = viewportRef.current?.getBoundingClientRect();
     const c = viewportRef.current?.querySelector('[data-testid=content]')?.getBoundingClientRect();
     if (!vp || !c || y < vp.top || y > vp.bottom || x < vp.left || x > vp.right) return null;
-    const pageW = c.width / Math.max(1, slots.length);
+    const s = viewRef.current.s;
+    const pageW = c.width / s / Math.max(1, slots.length);       // bề rộng một trang ở mức 100%
     const band = Math.max(56, pageW * 0.15);                     // ~15% chiều rộng một trang, tối thiểu 56px
+    // Khi đang zoom, vùng mép chỉ có khi mép trang đang hiện trên màn hình (đã cuộn tới sát mép).
     if (x < c.left + band) return 'prev';
     if (x > c.right - band) return 'next';
     return null;
@@ -177,6 +184,7 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
     const a = anchor ?? { x: vp.w / 2, y: vp.h / 2 };
     setView(fit(zoomAt(viewRef.current, s, a.x, a.y)));
   }, [fit, vp]);
+  const canPan = (dx: number) => Math.abs(fit({ ...viewRef.current, tx: viewRef.current.tx + dx }).tx - viewRef.current.tx) > 0.5;
   const panBy = useCallback((dx: number, dy: number) => {
     const v = viewRef.current;
     setView(fit({ s: v.s, tx: v.tx + dx, ty: v.ty + dy }));
@@ -195,6 +203,18 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
     } satisfies Highlight)));
     sel?.removeAllRanges();
   }, [book, bookId, settings.highlightColor]);
+
+  // Xóa hàng loạt (từ nút cục tẩy) có thể hoàn tác; xóa từng chỗ cũng ghi lại để hoàn tác được.
+  const [undoHl, setUndoHl] = useState<Highlight[] | null>(null);
+  const removeHighlights = useCallback(async (list: Highlight[], what: string) => {
+    if (!list.length) return;
+    await db.highlights.bulkDelete(list.map(h => h.id));
+    setUndoHl(list); toast(`Đã xóa ${what}. Mở nút cục tẩy để hoàn tác.`, 2200);
+  }, [toast]);
+  const restoreHighlights = useCallback(async () => {
+    if (!undoHl) return;
+    await db.highlights.bulkPut(undoHl); toast(`Đã khôi phục ${undoHl.length} highlight`, 1500); setUndoHl(null);
+  }, [undoHl, toast]);
 
   function highlightAt(x: number, y: number): Highlight | null {
     const el = document.elementsFromPoint(x, y).find(e => e.hasAttribute('data-page-view'));
@@ -235,8 +255,8 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
       const zoomed = viewRef.current.s > 1.001;
       const step = 80;
       switch (e.key) {
-        case 'ArrowRight': if (zoomed) panBy(-step, 0); else next(); break;
-        case 'ArrowLeft': if (zoomed) panBy(step, 0); else prev(); break;
+        case 'ArrowRight': if (zoomed && canPan(-step)) panBy(-step, 0); else if (!(zoomed && e.repeat)) next(); break;   // đã cuộn tới mép phải: lật trang
+        case 'ArrowLeft': if (zoomed && canPan(step)) panBy(step, 0); else if (!(zoomed && e.repeat)) prev(); break;   // giữ phím không lật liên tục
         case 'ArrowDown': if (zoomed) panBy(0, -step); break;
         case 'ArrowUp': if (zoomed) panBy(0, step); break;
         case ' ': if (zoomed) return; if (e.shiftKey) prev(); else next(); break;   // Space / Shift+Space như trình đọc sách
@@ -324,6 +344,10 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
         title={book.title} page={page} pages={visible} count={count} zoom={shown.s} hasText={book.hasTextLayer}
         bookmarked={!!marked} cvState={cv.state} cvOn={cvOn} panel={panel} layout={layoutMode}
         pen={pen} color={settings.highlightColor}
+        hlOnPage={highlights.filter(h => visible.includes(h.page)).length} hlTotal={highlights.length} canUndoHl={!!undoHl}
+        onClearPageHl={() => removeHighlights(highlights.filter(h => visible.includes(h.page)), 'highlight ở trang này')}
+        onClearAllHl={() => removeHighlights(highlights, `toàn bộ ${highlights.length} highlight trong sách`)}
+        onUndoHl={restoreHighlights}
         onBack={goShelf} onPrev={prev} onNext={next} onGoTo={n => goTo(n)}
         onZoomIn={() => zoomTo(shown.s * 1.25)} onZoomOut={() => zoomTo(shown.s / 1.25)} onZoomReset={() => zoomTo(1)}
         onBookmark={toggleBookmark} onToggleCv={() => setCvOn(v => !v)} onLayout={setLayout}
@@ -384,7 +408,7 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
         ))}
         {zoomed && (
           <div className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs text-muted">
-            Đang zoom {Math.round(shown.s * 100)}%: kéo chuột, phím mũi tên hoặc đưa con trỏ ra mép để di chuyển · phím 0 về 100%
+            Đang zoom {Math.round(shown.s * 100)}%: kéo chuột, phím mũi tên hoặc đưa con trỏ ra mép để di chuyển · vuốt tay hoặc PageUp/PageDown để lật · phím 0 về 100%
           </div>
         )}
       </div>
@@ -392,7 +416,7 @@ export default function ReadingRoom({ bookId }: { bookId: string }) {
       {hlMenu && (
         <div className="fixed z-40 flex gap-1 rounded-lg bg-panel p-1 shadow-xl" style={{ left: hlMenu.x + 8, top: hlMenu.y + 8 }}>
           <button className="rounded px-2 py-1 text-sm hover:bg-warn hover:text-bg" data-testid="delete-highlight"
-            onClick={() => { db.highlights.delete(hlMenu.id); setHlMenu(null); toast('Đã xóa highlight', 1200); }}>Xóa highlight</button>
+            onClick={() => { const h = highlights.find(x => x.id === hlMenu.id); if (h) removeHighlights([h], 'highlight'); setHlMenu(null); }}>Xóa highlight</button>
         </div>
       )}
 

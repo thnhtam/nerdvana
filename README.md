@@ -10,7 +10,7 @@ Nhận diện tay chạy hoàn toàn trong trình duyệt, không cần cài đ�
 [**▶ Dùng thử ngay**](https://thnhtam.github.io/nerdvana/) · [Tính năng](#tính-năng) · [Cử chỉ](#cử-chỉ-tay) · [Quyền riêng tư](#quyền-riêng-tư-và-bảo-mật)
 
 [![Deploy](https://github.com/thnhtam/nerdvana/actions/workflows/deploy.yml/badge.svg)](https://github.com/thnhtam/nerdvana/actions/workflows/deploy.yml)
-![Version](https://img.shields.io/badge/version-0.7.1-e8a33d)
+![Version](https://img.shields.io/badge/version-0.7.2-e8a33d)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 ![Nerdvana – phòng đọc hai trang](docs/images/reader.png)
@@ -33,7 +33,7 @@ Chuột và bàn phím vẫn luôn dùng được song song.
 | 📚 **Giá sách** | Nạp nhiều PDF / EPUB cùng lúc, ảnh bìa tự động, tìm theo tên, sắp xếp, theo dõi tiến độ đọc |
 | 📖 **Phòng đọc** | Chế độ hai trang (bìa nằm bên phải như sách thật) hoặc một trang, lật từng tờ với hiệu ứng 3D. Lật bằng: bấm lề trang (vùng rộng ~15% mỗi bên, có gợi ý khi rê chuột), phím, vuốt ngang trên touchpad hoặc màn hình cảm ứng, cử chỉ tay. Bấm lật liên tục không bị nuốt lần bấm |
 | 🔍 **Zoom & di chuyển** | Phóng 100–400% quanh vị trí con trỏ, kéo để di chuyển, tự cuộn khi đưa con trỏ ra mép |
-| 🖍️ **Highlight** | Quét chọn chữ (tự bám theo từ), 4 màu, bấm để xóa |
+| 🖍️ **Highlight** | Quét chọn chữ (tự bám theo từ), 4 màu. Bấm vào chỗ đã tô để xóa; nút 🧽 cục tẩy xóa cả trang hoặc cả cuốn, có hoàn tác |
 | 🔖 **Bookmark & tự lưu** | Nhớ trang đang đọc, mức zoom, highlight cho từng cuốn |
 | ✋ **Cử chỉ tay** | Con trỏ, click, vuốt lật trang, zoom, chọn chữ, mở / gập sách bằng hai tay. Khi tay trong khung, chỉ còn một con trỏ (con trỏ chuột tạm ẩn) |
 | 🧪 **Chế độ thử cử chỉ** | Hiện vệt đường đi của tay, ✓/✗ kèm lý do cho từng lần vuốt và mở / gập sách, thanh độ nhạy, nút tải tệp ghi lại để phân tích |
@@ -83,9 +83,9 @@ Chuột và bàn phím vẫn luôn dùng được song song.
 
 | Phím | Tác dụng |
 |---|---|
-| `←` `→` | Lật trang (khi đang zoom: di chuyển trang, kể cả `↑` `↓`) |
+| `←` `→` | Lật trang (khi đang zoom: di chuyển trang, kể cả `↑` `↓`; cuộn tới sát mép thì bấm tiếp là lật) |
 | `Space` · `Shift` + `Space` | Trang sau · trang trước |
-| `PageUp` `PageDown` | Lật trang |
+| `PageUp` `PageDown` | Lật trang (cả khi đang zoom, giữ nguyên mức zoom) |
 | Touchpad vuốt ngang hai ngón | Lật trang |
 | `Ctrl` + lăn chuột · `+` `−` | Phóng to / thu nhỏ |
 | `0` | Về 100% |

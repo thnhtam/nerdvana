@@ -85,7 +85,6 @@ export function useGestureControl({ enabled, actions, video, overlay, cursor, vi
       }),
       engine.on('swipeAttempt', a => swipeLog.add(a)),
       engine.on('swipe', s => {
-        if (actions.current.zoomLevel() > 1.001) { actions.current.notify('Đang zoom: về 100% để vuốt lật trang'); return; }
         if (s.action === 'next') actions.current.next(); else actions.current.prev();
       }),
       engine.on('zoomStart', p => { zoom0 = actions.current.zoomLevel(); anchor = p; }),

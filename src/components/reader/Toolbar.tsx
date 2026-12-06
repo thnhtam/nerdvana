@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ArrowLeft, ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Bookmark, BookmarkCheck, List, Hand, SlidersHorizontal, CircleHelp, BookOpen, FileText, Highlighter } from 'lucide-react';
 import { HIGHLIGHT_COLORS } from '../../database/db';
 import CursorPicker from '../ui/CursorPicker';
+import HighlightEraser from './HighlightEraser';
 
 interface Props {
   title: string; page: number; pages: number[]; count: number; zoom: number; hasText: boolean;
@@ -10,6 +11,7 @@ interface Props {
   onLayout(l: 'double' | 'single'): void; onPen(): void; onColor(c: string): void;
   onBack(): void; onPrev(): void; onNext(): void; onGoTo(n: number): void;
   onZoomIn(): void; onZoomOut(): void; onZoomReset(): void;
+  hlOnPage: number; hlTotal: number; canUndoHl: boolean; onClearPageHl(): void; onClearAllHl(): void; onUndoHl(): void;
   onBookmark(): void; onToggleCv(): void; onPanel(p: 'bookmarks' | 'settings' | 'help'): void;
 }
 
@@ -64,6 +66,10 @@ export default function Toolbar(p: Props) {
             ))}
           </div>
         </>)}
+        {(p.hasText || p.hlTotal > 0) && (
+          <HighlightEraser onPage={p.hlOnPage} total={p.hlTotal} canUndo={p.canUndoHl}
+            onClearPage={p.onClearPageHl} onClearAll={p.onClearAllHl} onUndo={p.onUndoHl} />
+        )}
       </div>
 
       <CursorPicker />
